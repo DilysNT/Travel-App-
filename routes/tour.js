@@ -1,10 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const TourController = require('../controllers/TourControllers');
+const { createTour, getAllTours, getTourById, updateTour, getMediaByTourId } = require('../controllers/TourControllers');
 
-router.post('/', TourController.createTour);
-router.get('/', TourController.getAllTours);
-router.get('/:id', TourController.getTourById);
-router.put('/:id', TourController.updateTour);
+router.post('/', createTour);
+router.get('/', getAllTours);
+router.get('/:id', getTourById);
+router.put('/:id', updateTour);
+router.get('/media/tour/:id', getMediaByTourId);
 
 module.exports = router;

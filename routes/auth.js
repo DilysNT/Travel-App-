@@ -1,29 +1,186 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const admin = require('firebase-admin');
 const User = require('../models/User');
 const router = express.Router();
 
-// Đăng ký người dùng
-router.post('/register', async (req, res) => {
-    const { username, password, email } = req.body;
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new User({ username, password: hashedPassword, email });
-    await user.save();
-    res.status(201).json({ message: 'User  registered' });
+// Initialize Firebase Admin
+const serviceAccount = require('../serviceAccount.json');
+if (!admin.apps.length) {
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+  });
+}
+
+// Input validation middleware
+const validateRegister = (req, res, next) => {
+  const { ten_dang_nhap, ho_ten, email, so_dien_thoai, mat_khau } = req.body;
+  if (!ten_dang_nhap || !ho_ten || !email || !so_dien_thoai || !mat_khau) {
+    return res.status(400).json({ message: 'All fields are required' });
+  }
+  if (!/\S+@\S+\.\S+/.test(email)) {
+    return res.status(400).json({ message: 'Invalid email format' });
+  }
+  if (!/^\d{10}$/.test(so_dien_thoai)) {
+    return res.status(400).json({ message: 'Phone number must be 10 digits' });
+  }
+  next();
+};
+
+// Google Sign-In/Registration
+router.post('/google', async (req, res) => {
+  console.log('Google Sign-In/Registration');
+  try {
+    const { id_token, is_register, ten_dang_nhap, ho_ten, so_dien_thoai } = req.body;
+    if (!id_token) {
+      return res.status(400).json({ message: 'ID token is required' });
+    }
+    console.log('id_token', id_token);
+    // Verify Google IDc token
+    const decodedToken = await admin.auth().verifyIdToken(id_token);
+    const { email, name } = decodedToken;
+
+    let user;
+    if (is_register) {
+      // Registration flow
+      if (!ten_dang_nhap || !ho_ten || !so_dien_thoai) {
+        return res.status(400).json({ message: 'Missing required fields for registration' });
+      }
+      user = await User.findOne({ where: { email } });
+      if (user) {
+        return res.status(400).json({ message: 'Email already exists' });
+      }
+      const existingUsername = await User.findOne({ where: { ten_dang_nhap } });
+      if (existingUsername) {
+        return res.status(400).json({ message: 'Username already exists' });
+      }
+      if (!/^\d{10}$/.test(so_dien_thoai)) {
+        return res.status(400).json({ message: 'Phone number must be 10 digits' });
+      }
+      user = await User.create({
+        ten_dang_nhap,
+        ho_ten,
+        email,
+        so_dien_thoai,
+        mat_khau: null, // Allow null for Google users
+        vai_tro: 'KhachHang',
+        trang_thai: 'BinhThuong',
+      });
+    } else {
+      // Login flow
+      user = await User.findOne({ where: { email } });
+      if (!user) {
+        return res.status(400).json({ message: 'User not found. Please register first.' });
+      }
+    }
+
+    // Generate JWT
+    const token = jwt.sign(
+      { id: user.nguoi_dung_id, ten_dang_nhap: user.ten_dang_nhap, vai_tro: user.vai_tro },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    res.status(is_register ? 201 : 200).json({
+      token,
+      user: {
+        id: user.nguoi_dung_id,
+        ten_dang_nhap: user.ten_dang_nhap,
+        ho_ten: user.ho_ten,
+        email: user.email,
+        so_dien_thoai: user.so_dien_thoai || '',
+        vai_tro: user.vai_tro,
+      },
+    });
+  } catch (error) {
+    console.error('Google Sign-In error:', error);
+    res.status(500).json({ message: 'Google Sign-In failed' });
+  }
 });
 
-// Đăng nhập người dùng
-router.post('/login', async (req, res) => {
-    const { username, password } = req.body;
-    const user = await User.findOne({ username });
-    if (!user) return res.status(400).json({ message: 'User  not found' });
+// Standard Registration
+router.post('/register', validateRegister, async (req, res) => {
+  try {
+    const { ten_dang_nhap, ho_ten, email, so_dien_thoai, mat_khau, vai_tro } = req.body;
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const existingUser = await User.findOne({ where: { email } });
+    if (existingUser) return res.status(400).json({ message: 'Email already exists' });
+
+    const existingUsername = await User.findOne({ where: { ten_dang_nhap } });
+    if (existingUsername) return res.status(400).json({ message: 'Username already exists' });
+
+    const hashedPassword = await bcrypt.hash(mat_khau, 10);
+
+    const user = await User.create({
+      ten_dang_nhap,
+      ho_ten,
+      email,
+      so_dien_thoai,
+      mat_khau: hashedPassword,
+      vai_tro: vai_tro || 'KhachHang',
+      trang_thai: 'BinhThuong',
+    });
+
+    const token = jwt.sign(
+      { id: user.nguoi_dung_id, ten_dang_nhap: user.ten_dang_nhap, vai_tro: user.vai_tro },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    res.status(201).json({
+      message: 'User registered',
+      token,
+      user: {
+        id: user.nguoi_dung_id,
+        ten_dang_nhap: user.ten_dang_nhap,
+        ho_ten: user.ho_ten,
+        email: user.email,
+        so_dien_thoai: user.so_dien_thoai || '',
+        vai_tro: user.vai_tro,
+      },
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ message: 'Error registering user' });
+  }
+});
+
+// Standard Login
+router.post('/login', async (req, res) => {
+  try {
+    const { ten_dang_nhap, mat_khau } = req.body;
+    if (!ten_dang_nhap || !mat_khau) {
+      return res.status(400).json({ message: 'Username and password are required' });
+    }
+
+    const user = await User.findOne({ where: { ten_dang_nhap } });
+    if (!user) return res.status(400).json({ message: 'User not found' });
+
+    const isMatch = await bcrypt.compare(mat_khau, user.mat_khau);
     if (!isMatch) return res.status(400).json({ message: 'Invalid credentials' });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
-    res.json({ token });
+    const token = jwt.sign(
+      { id: user.nguoi_dung_id, ten_dang_nhap: user.ten_dang_nhap, vai_tro: user.vai_tro },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    res.status(200).json({
+      token,
+      user: {
+        id: user.nguoi_dung_id,
+        ten_dang_nhap: user.ten_dang_nhap,
+        ho_ten: user.ho_ten,
+        email: user.email,
+        so_dien_thoai: user.so_dien_thoai || '',
+        vai_tro: user.vai_tro,
+      },
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Error logging in' });
+  }
 });
 
 module.exports = router;
