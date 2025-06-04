@@ -32,8 +32,8 @@ const User = sequelize.define('User', {
   },
   mat_khau: {
     type: DataTypes.STRING(255),
-    allowNull: true, // Changed from false
-    comment: 'Mật khẩu (đã mã hóa), null cho người dùng Google',
+    allowNull: false,
+    comment: 'Mật khẩu (đã mã hóa)',
   },
   vai_tro: {
     type: DataTypes.ENUM('QuanTri', 'KhachHang', 'NhanVien'),
@@ -49,14 +49,13 @@ const User = sequelize.define('User', {
   },
   thoi_gian_tao: {
     type: DataTypes.DATE,
-    allowNull: true,
+    allowNull: false,
     defaultValue: DataTypes.NOW,
     comment: 'Thời gian tạo',
   },
   thoi_gian_cap_nhat: {
     type: DataTypes.DATE,
     allowNull: true,
-    defaultValue: DataTypes.NOW,
     comment: 'Thời gian cập nhật',
   },
   nguoi_cap_nhat: {

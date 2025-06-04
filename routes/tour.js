@@ -1,11 +1,58 @@
 const express = require('express');
 const router = express.Router();
-const { createTour, getAllTours, getTourById, updateTour, getMediaByTourId } = require('../controllers/TourControllers');
+const {
+  createTour,
+  getAllTours,
+  getTourById,
+  updateTour,
+  updateTourStatus,
+  deleteTour,
+  getMediaByTourId,
+  getDeparturesByTourId,
+  getDestinationsByTourId,
+  getHotelsByTourId,
+  getInclusionsByTourId,
+  getExclusionsByTourId,
+  getItineraryByTourId
+} = require('../controllers/TourControllers');
 
-router.post('/', createTour);
+// Lấy danh sách tour
 router.get('/', getAllTours);
+
+// Lấy thông tin chi tiết tour
 router.get('/:id', getTourById);
-router.put('/:id', updateTour);
+
+// Lấy media của tour
 router.get('/media/tour/:id', getMediaByTourId);
 
-module.exports = router;
+// Lấy danh sách ngày khởi hành của tour
+router.get('/:id/departures', getDeparturesByTourId);
+
+// Lấy danh sách địa điểm của tour
+router.get('/:id/destinations', getDestinationsByTourId);
+
+// Lấy danh sách khách sạn của tour
+router.get('/:id/hotels', getHotelsByTourId);
+
+// Lấy danh sách dịch vụ bao gồm của tour
+router.get('/:id/inclusions', getInclusionsByTourId);
+
+// Lấy danh sách dịch vụ không bao gồm của tour
+router.get('/:id/exclusions', getExclusionsByTourId);
+
+// Lấy lịch trình của tour
+router.get('/:id/itinerary', getItineraryByTourId);
+
+// Tạo tour mới
+router.post('/', createTour);
+
+// Cập nhật tour
+router.put('/:id', updateTour);
+
+// Cập nhật trạng thái tour
+router.patch('/:id/status', updateTourStatus);
+
+// Xóa tour
+router.delete('/:id', deleteTour);
+
+module.exports = router; 

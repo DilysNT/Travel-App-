@@ -18,18 +18,18 @@ const createBooking = async (req, res) => {
 
     if (missingFields.length > 0) {
       console.log('Missing or invalid fields:', missingFields);
-      return res.status(400).json({ message: 'Missing required fields', missing: missingFields });
+       res.status(400).json({ message: 'Missing required fields', missing: missingFields });
     }
     
     const parsedDate = new Date(ngay_khoi_hanh);
     if (isNaN(parsedDate.getTime())) {
       console.log('Invalid ngay_khoi_hanh format:', ngay_khoi_hanh);
-      return res.status(400).json({ message: 'Invalid date format for ngay_khoi_hanh' });
+       res.status(400).json({ message: 'Invalid date format for ngay_khoi_hanh' });
     }
    
     const tour = await Tour.findByPk(tour_id);
     if (!tour) {
-      return res.status(404).json({ message: 'Tour not found' });
+      res.status(404).json({ message: 'Tour not found' });
     }
     
     console.log('Tour:', tour);
@@ -48,12 +48,12 @@ const createBooking = async (req, res) => {
 
     if (phuong_thuc === 'VNPay') {
       const paymentUrl = await vnpayService.createVNPayPaymentUrl(req, booking.dat_tour_id, tong_tien, `Thanh toan tour #${booking.dat_tour_id}`);
-      return res.status(201).json({ booking, paymentUrl });
+      res.status(201).json({ booking, paymentUrl });
     }
-    return res.status(201).json({ booking });
+    res.status(201).json({ booking });
   } catch (error) {
     console.error('Create booking error:', error);
-    return res.status(500).json({ message: 'Error creating booking', error: error.message, stack: error.stack });
+    res.status(500).json({ message: 'Error creating booking', error: error.message, stack: error.stack });
   }
 };
 

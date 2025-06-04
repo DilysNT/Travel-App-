@@ -4,7 +4,7 @@ const createPayment = async (req, res) => {
   try {
     const { datTourId, amount } = req.body;
     if (!datTourId || !amount) {
-      return res.status(400).json({ error: 'datTourId and amount are required' });
+      res.status(400).json({ error: 'datTourId and amount are required' });
     }
     console.log('Creating payment for tour:', datTourId); // Debug log
     const paymentUrl = await vnpayService.createVNPayPaymentUrl(

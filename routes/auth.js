@@ -4,6 +4,13 @@ const jwt = require('jsonwebtoken');
 const admin = require('firebase-admin');
 const User = require('../models/User');
 const router = express.Router();
+const {
+  login,
+  getUserByUsername,
+  getAllUsers,
+  updateUser,
+  createUser
+} = require('../controllers/UserControllers');
 
 // Initialize Firebase Admin
 const serviceAccount = require('../serviceAccount.json');
@@ -149,11 +156,15 @@ router.post('/register', validateRegister, async (req, res) => {
 // Standard Login
 router.post('/login', async (req, res) => {
   try {
-    const { ten_dang_nhap, mat_khau } = req.body;
-    if (!ten_dang_nhap || !mat_khau) {
-      return res.status(400).json({ message: 'Username and password are required' });
-    }
-
+    console.log('req.body', req.body);
+    const { tenDangNhap, matkhau } = req.body;
+    // if (!ten_dang_nhap || !mat_khau) {
+    //   return res.status(400).json({ message: 'Username and password are required' });
+    // }
+    console.log('tenDangNhap', tenDangNhap);
+    console.log('matkhau', matkhau);
+    const ten_dang_nhap = tenDangNhap;
+    const mat_khau = matkhau;
     const user = await User.findOne({ where: { ten_dang_nhap } });
     if (!user) return res.status(400).json({ message: 'User not found' });
 
@@ -182,5 +193,25 @@ router.post('/login', async (req, res) => {
     res.status(500).json({ message: 'Error logging in' });
   }
 });
+
+// Middleware kiểm tra quyền admin
+const isAdmin = (req, res, next) => {
+  if (req.user && req.user.vai_tro === 'QuanTri') {
+    next();
+  } else {
+    res.status(403).json({ message: 'Không có quyền truy cập' });
+  }
+};
+
+// Đăng nhập
+router.post('/dangnhap', login);
+
+// Lấy thông tin user theo tên đăng nhập
+router.get('/user/:ten_dang_nhap', getUserByUsername);
+
+// Các route yêu cầu quyền admin
+router.get('/users', isAdmin, getAllUsers);
+router.post('/users', isAdmin, createUser);
+router.put('/users/:nguoi_dung_id', isAdmin, updateUser);
 
 module.exports = router;

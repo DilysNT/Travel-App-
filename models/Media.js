@@ -28,4 +28,7 @@ const Media = sequelize.define('Media', {
   timestamps: false,
 });
 
+// Log để debug
+console.log('Media model initialized:', Media);
+
 module.exports = Media;
