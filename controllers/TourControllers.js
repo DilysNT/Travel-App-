@@ -185,16 +185,20 @@ const getDeparturesByTourId = async (req, res) => {
 const getDestinationsByTourId = async (req, res) => {
   try {
     const tour = await Tour.findByPk(req.params.id, {
-      include: [
-        {
-          model: Diadiem,
-          as: 'diadiems'
+      include: [{
+        model: Diadiem,
+        as: 'diadiems',
+        attributes: ['dia_diem_id', 'ma_dia_diem', 'ten_dia_diem', 'mo_ta', 'vi_tri'],
+        through: {
+          attributes: ['tour_diadiem_id', 'thoi_gian_tao']
         }
-      ]
+      }]
     });
+
     if (!tour) {
-      res.status(404).json({ message: 'Không tìm thấy tour' });
+      return res.status(404).json({ message: 'Tour not found' });
     }
+
     res.json(tour.diadiems);
   } catch (error) {
     console.error('Error getting destinations:', error);
@@ -207,14 +211,17 @@ const getHotelsByTourId = async (req, res) => {
     const tour = await Tour.findByPk(req.params.id, {
       include: [
         {
-          model: TourHotel,
-          as: 'hotels'
+          model: HotelList,
+          as: 'hotels',
+          through: { attributes: [] }
         }
       ]
     });
+
     if (!tour) {
-      res.status(404).json({ message: 'Không tìm thấy tour' });
+      return res.status(404).json({ message: 'Không tìm thấy tour' });
     }
+
     res.json(tour.hotels);
   } catch (error) {
     console.error('Error getting hotels:', error);
@@ -227,14 +234,17 @@ const getInclusionsByTourId = async (req, res) => {
     const tour = await Tour.findByPk(req.params.id, {
       include: [
         {
-          model: TourInclusion,
-          as: 'inclusions'
+          model: Inclusion,
+          as: 'inclusions',
+          through: { attributes: [] }
         }
       ]
     });
+
     if (!tour) {
-      res.status(404).json({ message: 'Không tìm thấy tour' });
+      return res.status(404).json({ message: 'Không tìm thấy tour' });
     }
+
     res.json(tour.inclusions);
   } catch (error) {
     console.error('Error getting inclusions:', error);
@@ -265,16 +275,25 @@ const getExclusionsByTourId = async (req, res) => {
 const getItineraryByTourId = async (req, res) => {
   try {
     const tour = await Tour.findByPk(req.params.id, {
-      include: [
-        {
-          model: ItineraryModel,
-          as: 'itineraries'
-        }
-      ]
+      include: [{
+        model: Itinerary,
+        as: 'itineraries',
+        attributes: ['itinerary_id', 'ngay', 'tieu_de', 'thoi_gian_tao', 'thoi_gian_cap_nhat'],
+        include: [{
+          model: Diadiem,
+          as: 'itinerary_diadiems',
+          attributes: ['dia_diem_id', 'ma_dia_diem', 'ten_dia_diem', 'mo_ta', 'vi_tri'],
+          through: {
+            attributes: []
+          }
+        }]
+      }]
     });
+
     if (!tour) {
-      res.status(404).json({ message: 'Không tìm thấy tour' });
+      return res.status(404).json({ message: 'Không tìm thấy tour' });
     }
+
     res.json(tour.itineraries);
   } catch (error) {
     console.error('Error getting itinerary:', error);

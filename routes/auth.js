@@ -157,40 +157,70 @@ router.post('/register', validateRegister, async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     console.log('req.body', req.body);
-    const { tenDangNhap, matkhau } = req.body;
-    // if (!ten_dang_nhap || !mat_khau) {
-    //   return res.status(400).json({ message: 'Username and password are required' });
-    // }
-    console.log('tenDangNhap', tenDangNhap);
-    console.log('matkhau', matkhau);
-    const ten_dang_nhap = tenDangNhap;
-    const mat_khau = matkhau;
+    const { ten_dang_nhap, mat_khau } = req.body;
+    
+    // Validate input
+    if (!ten_dang_nhap || !mat_khau) {
+      return res.status(400).json({ message: 'Vui lòng nhập tên đăng nhập và mật khẩu' });
+    }
+
+    // Find user
     const user = await User.findOne({ where: { ten_dang_nhap } });
-    if (!user) return res.status(400).json({ message: 'User not found' });
+    if (!user) {
+      return res.status(404).json({ message: 'Tên đăng nhập không tồn tại' });
+    }
 
-    const isMatch = await bcrypt.compare(mat_khau, user.mat_khau);
-    if (!isMatch) return res.status(400).json({ message: 'Invalid credentials' });
+    // Check account status
+    if (user.trang_thai === 'BiKhoa') {
+      return res.status(403).json({ message: 'Tài khoản đã bị khóa' });
+    }
 
+    // Check password
+    let isPasswordValid = false;
+    
+    // If password is not hashed (plain text)
+    if (user.mat_khau === mat_khau) {
+      // Hash password and update database
+      const hashedPassword = await bcrypt.hash(mat_khau, 10);
+      await user.update({ mat_khau: hashedPassword });
+      isPasswordValid = true;
+    } else {
+      // Check hashed password
+      isPasswordValid = await bcrypt.compare(mat_khau, user.mat_khau);
+    }
+
+    if (!isPasswordValid) {
+      return res.status(401).json({ message: 'Mật khẩu không đúng' });
+    }
+
+    // Generate JWT token
     const token = jwt.sign(
-      { id: user.nguoi_dung_id, ten_dang_nhap: user.ten_dang_nhap, vai_tro: user.vai_tro },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' }
+      {
+        nguoi_dung_id: user.nguoi_dung_id,
+        ten_dang_nhap: user.ten_dang_nhap,
+        vai_tro: user.vai_tro
+      },
+      process.env.JWT_SECRET || 'your-secret-key',
+      { expiresIn: '24h' }
     );
 
-    res.status(200).json({
-      token,
+    // Return user info and token
+    res.json({
+      message: 'Đăng nhập thành công',
       user: {
-        id: user.nguoi_dung_id,
+        nguoi_dung_id: user.nguoi_dung_id,
         ten_dang_nhap: user.ten_dang_nhap,
         ho_ten: user.ho_ten,
         email: user.email,
-        so_dien_thoai: user.so_dien_thoai || '',
+        so_dien_thoai: user.so_dien_thoai,
         vai_tro: user.vai_tro,
+        trang_thai: user.trang_thai
       },
+      token
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ message: 'Error logging in' });
+    res.status(500).json({ message: 'Lỗi đăng nhập' });
   }
 });
 

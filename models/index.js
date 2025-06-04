@@ -84,13 +84,13 @@ Diadiem.belongsToMany(Itinerary, {
 });
 
 Tour.belongsToMany(HotelList, {
-  through: TourHotel,
+  through: 'tour_hotel',
   foreignKey: 'tour_id',
   otherKey: 'hotel_id',
   as: 'hotels'
 });
 HotelList.belongsToMany(Tour, {
-  through: TourHotel,
+  through: 'tour_hotel',
   foreignKey: 'hotel_id',
   otherKey: 'tour_id',
   as: 'tours'
@@ -111,14 +111,16 @@ HotelList.belongsToMany(Itinerary, {
 });
 
 Tour.belongsToMany(Inclusion, {
-  through: 'tour_inclusions',
+  through: 'tour_inclusion',
   foreignKey: 'tour_id',
-  otherKey: 'inclusion_id'
+  otherKey: 'inclusion_id',
+  as: 'inclusions'
 });
 Inclusion.belongsToMany(Tour, {
-  through: 'tour_inclusions',
+  through: 'tour_inclusion',
   foreignKey: 'inclusion_id',
-  otherKey: 'tour_id'
+  otherKey: 'tour_id',
+  as: 'tours'
 });
 
 // Sync database
