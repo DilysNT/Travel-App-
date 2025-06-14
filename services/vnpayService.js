@@ -165,8 +165,18 @@ async function handleVNPayReturn(req) {
     const thanhToan = await ThanhToan.findOne({
       where: { txn_ref: vnpTxnRef},
     });
-    console.log('ThanhToan:', thanhToan);
-    if (!thanhToan) throw new Error('ThanhToan not found');
+    
+    if (!thanhToan) {
+      throw new Error('ThanhToan not found');
+    }
+
+    const booking = await Booking.findOne({
+      where: { dat_tour_id: vnpTxnRef }
+    });
+
+    if (!booking) {
+      throw new Error('Booking not found');
+    }
 
     if (vnpResponseCode === '00') {
       thanhToan.trang_thai = 'ThanhCong';
@@ -175,7 +185,7 @@ async function handleVNPayReturn(req) {
       thanhToan.bank_tran_no = vnpParams.vnp_BankTranNo;
       thanhToan.pay_date = vnpParams.vnp_PayDate;
       
-      if (booking) await booking.update({ trang_thai_thanh_toan: 'DaThanhToan' });
+      await booking.update({ trang_thai_thanh_toan: 'DaThanhToan' });
     } else {
       thanhToan.trang_thai = 'ThatBai';
       thanhToan.thong_bao_loi = `VNPay error code: ${vnpResponseCode}`;
@@ -190,6 +200,7 @@ async function handleVNPayReturn(req) {
       bankTranNo: vnpParams.vnp_BankTranNo,
       payDate: vnpParams.vnp_PayDate,
       thanhToan,
+      booking
     };
   } catch (error) {
     throw error;

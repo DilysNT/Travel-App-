@@ -9,10 +9,14 @@ const Tour = sequelize.define('Tour', {
     comment: 'ID của tour'
   },
   ma_tour: {
-    type: DataTypes.STRING(4),
+    type: DataTypes.CHAR(5),
     allowNull: false,
     unique: true,
-    comment: 'Mã tour, định dạng TXXX (ví dụ: T001)'
+    validate: {
+      notEmpty: true,
+      len: [4, 5]
+    },
+    comment: 'Mã tour, định dạng TXXX hoặc TXXXX (ví dụ: T001, T0010)'
   },
   ten_tour: {
     type: DataTypes.STRING(100),
@@ -86,7 +90,13 @@ const Tour = sequelize.define('Tour', {
   }
 }, {
   tableName: 'tourdulich',
-  timestamps: false
+  timestamps: false,
+  indexes: [
+    {
+      unique: true,
+      fields: ['ma_tour']
+    }
+  ]
 });
 
 module.exports = Tour;

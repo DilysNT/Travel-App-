@@ -2,18 +2,70 @@ const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { User, Agency } = require('../models/associations');
 
-const auth = (req, res, next) => {
-    const token = req.header('Authorization');
-    if (!token) return res.status(401).json({ message: 'Access denied' });
-
+const authenticateToken = async (req, res, next) => {
     try {
-        const verified = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = verified;
+        const authHeader = req.headers['authorization'];
+        const token = authHeader && authHeader.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({ message: 'Không tìm thấy token xác thực' });
+        }
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const user = await User.findByPk(decoded.nguoi_dung_id);
+
+        if (!user) {
+            return res.status(401).json({ message: 'Người dùng không tồn tại' });
+        }
+
+        // Kiểm tra trạng thái tài khoản - chỉ khóa nếu bị khóa
+        if (user.trang_thai === 'BiKhoa') {
+            return res.status(403).json({ message: 'Tài khoản của bạn đã bị khóa' });
+        }
+
+        // Nếu là Agency, kiểm tra trạng thái duyệt
+        if (user.vai_tro === 'Agency') {
+            const agency = await Agency.findOne({
+                where: { nguoi_dung_id: user.nguoi_dung_id }
+            });
+
+            if (!agency || agency.trang_thai_duyet !== 'DaDuyet') {
+                return res.status(403).json({ 
+                    message: 'Tài khoản agency chưa được duyệt hoặc đã bị từ chối' 
+                });
+            }
+
+            req.user.agency_id = agency.agency_id;
+        }
+
+        req.user = user;
         next();
     } catch (error) {
-        res.status(400).json({ message: 'Invalid token' });
+        return res.status(403).json({ message: 'Token không hợp lệ' });
     }
+};
+
+const isAdmin = (req, res, next) => {
+    if (req.user.vai_tro !== 'QuanTriVien') {
+        return res.status(403).json({ message: 'Không có quyền truy cập' });
+    }
+    next();
+};
+
+const isAgency = (req, res, next) => {
+    if (req.user.vai_tro !== 'Agency') {
+        return res.status(403).json({ message: 'Không có quyền truy cập' });
+    }
+    next();
+};
+
+const isHuongDanVien = (req, res, next) => {
+    if (req.user.vai_tro !== 'HuongDanVien') {
+        return res.status(403).json({ message: 'Chỉ hướng dẫn viên mới có quyền thực hiện chức năng này' });
+    }
+    next();
 };
 
 // Tạo thư mục uploads nếu chưa tồn tại
@@ -69,4 +121,11 @@ const handleMulterError = (err, req, res, next) => {
     next();
 };
 
-module.exports = { auth, upload, handleMulterError };
+module.exports = {
+    authenticateToken,
+    isAdmin,
+    isAgency,
+    isHuongDanVien,
+    upload,
+    handleMulterError
+};

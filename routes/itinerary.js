@@ -9,6 +9,6 @@ const ItineraryController = require('../controllers/ItineraryController');
 router.post('/:itinerary_id/destinations', ItineraryController.addDestinationToItinerary);
 
 // // Remove destination from itinerary
-// router.delete('/:itinerary_id/destinations/:dia_diem_id', ItineraryController.removeDestinationFromItinerary);
+router.delete('/:itinerary_id/destinations/:dia_diem_id', ItineraryController.removeDestinationFromItinerary);
 
 module.exports = router; 

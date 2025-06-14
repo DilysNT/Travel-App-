@@ -11,6 +11,7 @@ const {
   updateUser,
   createUser
 } = require('../controllers/UserControllers');
+const { authenticateToken } = require('../middleware/authMiddleware');
 
 // Initialize Firebase Admin
 const serviceAccount = require('../serviceAccount.json');
@@ -240,8 +241,23 @@ router.post('/dangnhap', login);
 router.get('/user/:ten_dang_nhap', getUserByUsername);
 
 // Các route yêu cầu quyền admin
-router.get('/users', isAdmin, getAllUsers);
+router.get('/users', getAllUsers);
 router.post('/users', isAdmin, createUser);
 router.put('/users/:nguoi_dung_id', isAdmin, updateUser);
+
+// Route kiểm tra token
+router.get('/verify', authenticateToken, (req, res) => {
+  res.json({
+    message: 'Token hợp lệ',
+    user: {
+      nguoi_dung_id: req.user.nguoi_dung_id,
+      ten_dang_nhap: req.user.ten_dang_nhap,
+      ho_ten: req.user.ho_ten,
+      email: req.user.email,
+      so_dien_thoai: req.user.so_dien_thoai,
+      vai_tro: req.user.vai_tro
+    }
+  });
+});
 
 module.exports = router;

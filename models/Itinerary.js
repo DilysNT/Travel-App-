@@ -22,6 +22,11 @@ const Itinerary = sequelize.define('Itinerary', {
     allowNull: false,
     comment: 'Tiêu đề lịch trình',
   },
+  gio: {
+    type: DataTypes.TIME,
+    allowNull: true,
+    comment: 'Giờ thực hiện hoạt động trong ngày',
+  },
   thoi_gian_tao: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW,

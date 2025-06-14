@@ -9,24 +9,35 @@ const {
 // Lấy danh sách đơn đặt tour
 const getAllDatTours = async (req, res) => {
   try {
-    const datTours = await sequelize.query(
-      `SELECT dt.*, 
-              t.ma_tour, t.ten_tour,
-              u.ho_ten as nguoi_dat_ten,
-              nkh.ngay_khoi_hanh
-       FROM dattour dt
-       LEFT JOIN tourdulich t ON dt.tour_id = t.tour_id
-       LEFT JOIN nguoidung u ON dt.nguoi_dung_id = u.nguoi_dung_id
-       LEFT JOIN ngay_khoi_hanh nkh ON t.ngay_khoi_hanh_id = nkh.ngay_khoi_hanh_id
-       ORDER BY dt.dat_tour_id DESC`,
-      {
-        type: sequelize.QueryTypes.SELECT
-      }
-    );
-    res.json(datTours);
+    const datTours = await DatTour.findAll({
+      include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['nguoi_dung_id', 'ho_ten', 'email', 'so_dien_thoai']
+        },
+        {
+          model: Tour,
+          as: 'tour',
+          attributes: ['tour_id', 'ten_tour', 'ma_tour', 'gia']
+        },
+        {
+          model: User,
+          as: 'nguoi_cap_nhat_user',
+          attributes: ['nguoi_dung_id', 'ho_ten', 'email']
+        }
+      ],
+      order: [['thoi_gian_tao', 'DESC']]
+    });
+
+    res.json({
+      message: 'Lấy danh sách đơn đặt tour thành công',
+      total: datTours.length,
+      datTours
+    });
   } catch (error) {
-    console.error('Error fetching dat tours:', error);
-    res.status(500).json({ message: error.message });
+    console.error('Error getting tour bookings:', error);
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách đơn đặt tour' });
   }
 };
 
@@ -37,23 +48,26 @@ const getDatTourById = async (req, res) => {
       include: [
         {
           model: Tour,
+          as: 'tour',
           attributes: ['tour_id', 'ma_tour', 'ten_tour', 'gia'],
           include: [
             {
               model: NgayKhoiHanh,
+              as: 'ngay_khoi_hanh',
               attributes: ['ngay_khoi_hanh_id', 'ngay_khoi_hanh', 'ghi_chu']
             }
           ]
         },
         {
           model: User,
+          as: 'user',
           attributes: ['nguoi_dung_id', 'ho_ten', 'email', 'so_dien_thoai']
         }
       ]
     });
 
     if (!datTour) {
-      res.status(404).json({ message: 'Đơn đặt tour không tồn tại' });
+      return res.status(404).json({ message: 'Đơn đặt tour không tồn tại' });
     }
 
     res.json(datTour);
@@ -67,23 +81,34 @@ const getDatTourById = async (req, res) => {
 const confirmDatTour = async (req, res) => {
   try {
     const { dat_tour_id } = req.params;
-    const { nguoi_cap_nhat } = req.body;
+    const admin_id = req.user.nguoi_dung_id; // Lấy ID của admin từ token
 
     const datTour = await DatTour.findByPk(dat_tour_id);
     if (!datTour) {
-      res.status(404).json({ message: 'Đơn đặt tour không tồn tại' });
+      return res.status(404).json({ message: 'Không tìm thấy đơn đặt tour' });
     }
 
+    // Kiểm tra trạng thái hiện tại
+    if (datTour.trang_thai_don !== 'ChoXuLy') {
+      return res.status(400).json({ 
+        message: 'Không thể xác nhận đơn hàng này',
+        currentStatus: datTour.trang_thai_don
+      });
+    }
+
+    // Cập nhật trạng thái đơn hàng
     await datTour.update({
       trang_thai_don: 'DaXacNhan',
-      nguoi_cap_nhat: nguoi_cap_nhat,
-      thoi_gian_cap_nhat: new Date()
+      nguoi_cap_nhat: admin_id
     });
 
-    res.json({ message: 'Xác nhận đơn đặt tour thành công', datTour });
+    res.json({
+      message: 'Xác nhận đơn đặt tour thành công',
+      datTour
+    });
   } catch (error) {
-    console.error('Error confirming dat tour:', error);
-    res.status(500).json({ message: error.message });
+    console.error('Error confirming tour booking:', error);
+    res.status(500).json({ message: 'Lỗi khi xác nhận đơn đặt tour' });
   }
 };
 
@@ -169,8 +194,72 @@ const updatePaymentStatus = async (req, res) => {
   }
 };
 
+const getUserDatTours = async (req, res) => {
+  try {
+    const userId = req.user.nguoi_dung_id; // Lấy ID của user từ token
+
+    const datTours = await DatTour.findAll({
+      where: {
+        nguoi_dung_id: userId
+      },
+      include: [
+        {
+          model: Tour,
+          as: 'tour',
+          attributes: ['tour_id', 'ten_tour', 'ma_tour', 'gia']
+        }
+      ],
+      order: [['thoi_gian_tao', 'DESC']]
+    });
+
+    res.json({
+      message: 'Lấy danh sách đơn đặt tour thành công',
+      total: datTours.length,
+      datTours
+    });
+  } catch (error) {
+    console.error('Error getting user tour bookings:', error);
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách đơn đặt tour' });
+  }
+};
+
+const getUserDatTourById = async (req, res) => {
+  try {
+    const userId = req.user.nguoi_dung_id;
+    const datTourId = req.params.id;
+
+    const datTour = await DatTour.findOne({
+      where: {
+        dat_tour_id: datTourId,
+        nguoi_dung_id: userId
+      },
+      include: [
+        {
+          model: Tour,
+          as: 'tour',
+          attributes: ['tour_id', 'ten_tour', 'ma_tour', 'gia']
+        }
+      ]
+    });
+
+    if (!datTour) {
+      return res.status(404).json({ message: 'Không tìm thấy đơn đặt tour' });
+    }
+
+    res.json({
+      message: 'Lấy thông tin đơn đặt tour thành công',
+      datTour
+    });
+  } catch (error) {
+    console.error('Error getting tour booking details:', error);
+    res.status(500).json({ message: 'Lỗi khi lấy thông tin đơn đặt tour' });
+  }
+};
+
 module.exports = {
   getAllDatTours,
+  getUserDatTours,
+  getUserDatTourById,
   getDatTourById,
   confirmDatTour,
   rejectDatTour,

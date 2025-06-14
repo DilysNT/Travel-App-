@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Generation Time: Jun 03, 2025 at 06:27 AM
+-- Generation Time: Jun 11, 2025 at 03:56 PM
 -- Server version: 8.3.0
 -- PHP Version: 8.2.18
 
@@ -20,6 +20,182 @@ SET time_zone = "+00:00";
 --
 -- Database: `tour`
 --
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `activity_logs`
+--
+
+DROP TABLE IF EXISTS `activity_logs`;
+CREATE TABLE IF NOT EXISTS `activity_logs` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `action` varchar(255) NOT NULL,
+  `log_time` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `agency`
+--
+
+DROP TABLE IF EXISTS `agency`;
+CREATE TABLE IF NOT EXISTS `agency` (
+  `agency_id` int NOT NULL AUTO_INCREMENT COMMENT 'ID của đại lý',
+  `nguoi_dung_id` int NOT NULL COMMENT 'ID người dùng liên kết (1-1 với nguoidung)',
+  `ten_dai_ly` varchar(100) NOT NULL COMMENT 'Tên đại lý du lịch',
+  `ma_so_thue` varchar(20) DEFAULT NULL COMMENT 'Mã số thuế của đại lý',
+  `dia_chi` varchar(255) DEFAULT NULL COMMENT 'Địa chỉ đại lý',
+  `so_dien_thoai` varchar(15) DEFAULT NULL COMMENT 'Số điện thoại liên hệ',
+  `email` varchar(100) DEFAULT NULL COMMENT 'Email liên hệ của đại lý',
+  `trang_thai_duyet` enum('ChoDuyet','DaDuyet','TuChoi') NOT NULL DEFAULT 'ChoDuyet' COMMENT 'Trạng thái duyệt: Chờ duyệt, Đã duyệt, Từ chối',
+  `ghi_chu_admin` varchar(255) DEFAULT NULL COMMENT 'Ghi chú của admin khi duyệt/từ chối',
+  `thoi_gian_tao` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian tạo',
+  `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
+  `nguoi_cap_nhat` int DEFAULT NULL COMMENT 'Người cập nhật (liên kết với nguoi_dung_id)',
+  PRIMARY KEY (`agency_id`),
+  UNIQUE KEY `nguoi_dung_id` (`nguoi_dung_id`) COMMENT 'Đảm bảo 1-1 với nguoidung',
+  KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin đại lý du lịch';
+
+--
+-- Dumping data for table `agency`
+--
+
+INSERT INTO `agency` (`agency_id`, `nguoi_dung_id`, `ten_dai_ly`, `ma_so_thue`, `dia_chi`, `so_dien_thoai`, `email`, `trang_thai_duyet`, `ghi_chu_admin`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `nguoi_cap_nhat`) VALUES
+(1, 10, 'Công Ty Du Lịch ABC', '1234567890', '123 Đường ABC, Quận 1, TP.HCM', '0912345678', 'agency@example.com', 'ChoDuyet', NULL, '2025-06-06 20:00:00', '2025-06-06 20:00:00', NULL);
+
+--
+-- Triggers `agency`
+--
+DROP TRIGGER IF EXISTS `before_insert_agency`;
+DELIMITER $$
+CREATE TRIGGER `before_insert_agency` BEFORE INSERT ON `agency` FOR EACH ROW BEGIN
+  DECLARE user_role enum('KhachHang','Agency','QuanTriVien','HuongDanVien');
+  SELECT vai_tro INTO user_role FROM `nguoidung` WHERE nguoi_dung_id = NEW.nguoi_dung_id;
+  IF user_role != 'Agency' THEN
+    SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'Chỉ người dùng có vai trò Agency được phép tạo đại lý';
+  END IF;
+END
+$$
+DELIMITER ;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `bookings`
+--
+
+DROP TABLE IF EXISTS `bookings`;
+CREATE TABLE IF NOT EXISTS `bookings` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `booking_code` varchar(50) NOT NULL,
+  `user_id` int DEFAULT NULL,
+  `tour_id` int NOT NULL,
+  `schedule_id` int NOT NULL,
+  `contact_name` varchar(255) NOT NULL,
+  `contact_email` varchar(255) NOT NULL,
+  `contact_phone` varchar(20) NOT NULL,
+  `contact_address` text,
+  `adult_count` int DEFAULT '0',
+  `child_count` int DEFAULT '0',
+  `infant_count` int DEFAULT '0',
+  `total_amount` decimal(12,2) NOT NULL,
+  `discount_amount` decimal(12,2) DEFAULT '0.00',
+  `final_amount` decimal(12,2) NOT NULL,
+  `special_requests` text,
+  `status` enum('pending','confirmed','paid','cancelled','completed','refunded') DEFAULT 'pending',
+  `payment_status` enum('pending','partial','paid','refunded') DEFAULT 'pending',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `booking_code` (`booking_code`),
+  KEY `schedule_id` (`schedule_id`),
+  KEY `idx_bookings_user` (`user_id`),
+  KEY `idx_bookings_tour` (`tour_id`),
+  KEY `idx_bookings_status` (`status`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `booking_travelers`
+--
+
+DROP TABLE IF EXISTS `booking_travelers`;
+CREATE TABLE IF NOT EXISTS `booking_travelers` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `booking_id` int NOT NULL,
+  `full_name` varchar(255) NOT NULL,
+  `date_of_birth` date DEFAULT NULL,
+  `gender` enum('male','female','other') DEFAULT NULL,
+  `nationality` varchar(100) DEFAULT NULL,
+  `id_number` varchar(50) DEFAULT NULL,
+  `passport_number` varchar(50) DEFAULT NULL,
+  `passport_expiry` date DEFAULT NULL,
+  `traveler_type` enum('adult','child','infant') NOT NULL,
+  `special_requirements` text,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `booking_id` (`booking_id`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `chat_groups`
+--
+
+DROP TABLE IF EXISTS `chat_groups`;
+CREATE TABLE IF NOT EXISTS `chat_groups` (
+  `group_id` int NOT NULL AUTO_INCREMENT COMMENT 'ID của nhóm chat',
+  `tour_id` int NOT NULL COMMENT 'ID của tour liên kết',
+  `group_name` varchar(100) NOT NULL COMMENT 'Tên nhóm chat (ví dụ: Tên tour + Ngày khởi hành)',
+  `thoi_gian_tao` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian tạo',
+  `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
+  PRIMARY KEY (`group_id`),
+  UNIQUE KEY `tour_id_unique` (`tour_id`) COMMENT 'Mỗi tour chỉ có một nhóm chat'
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin nhóm chat';
+
+--
+-- Dumping data for table `chat_groups`
+--
+
+INSERT INTO `chat_groups` (`group_id`, `tour_id`, `group_name`, `thoi_gian_tao`, `thoi_gian_cap_nhat`) VALUES
+(1, 1, 'Tour Đà Lạt - 26/06/2025', '2025-06-08 17:28:02', '2025-06-08 20:21:43'),
+(2, 2, 'Tour Nha Trang - 10/06/2025', '2025-06-08 17:28:02', '2025-06-08 17:28:02');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `chat_group_members`
+--
+
+DROP TABLE IF EXISTS `chat_group_members`;
+CREATE TABLE IF NOT EXISTS `chat_group_members` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `group_id` int NOT NULL,
+  `nguoi_dung_id` int NOT NULL,
+  `thoi_gian_them` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_member` (`group_id`,`nguoi_dung_id`),
+  KEY `nguoi_dung_id` (`nguoi_dung_id`)
+) ENGINE=MyISAM AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
+-- Dumping data for table `chat_group_members`
+--
+
+INSERT INTO `chat_group_members` (`id`, `group_id`, `nguoi_dung_id`, `thoi_gian_them`) VALUES
+(4, 1, 2, '2025-06-09 00:18:24'),
+(2, 1, 9, '2025-06-09 00:09:40'),
+(3, 1, 5, '2025-06-09 00:16:27'),
+(5, 1, 4, '2025-06-09 00:18:32');
 
 -- --------------------------------------------------------
 
@@ -74,17 +250,17 @@ CREATE TABLE IF NOT EXISTS `dattour` (
   KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`),
   KEY `idx_dattour_nguoi_dung_id` (`nguoi_dung_id`),
   KEY `idx_dattour_tour_id` (`tour_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=165 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin đơn đặt tour';
+) ENGINE=InnoDB AUTO_INCREMENT=167 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin đơn đặt tour';
 
 --
 -- Dumping data for table `dattour`
 --
 
 INSERT INTO `dattour` (`dat_tour_id`, `nguoi_dung_id`, `tour_id`, `ngay_dat`, `ngay_khoi_hanh`, `so_luong_nguoi_lon`, `so_luong_tre_em`, `tong_tien`, `trang_thai_don`, `trang_thai_thanh_toan`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `nguoi_cap_nhat`) VALUES
-(1, 2, 1, '2025-04-17 04:05:43', '2025-05-01 08:00:00', 2, 1, 7500000.00, 'ChoXuLy', 'ChuaThanhToan', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
+(1, 2, 1, '2025-04-17 04:05:43', '2025-06-26 08:00:00', 2, 1, 7500000.00, 'DaXacNhan', 'DaThanhToan', '2025-04-17 04:05:43', '2025-06-08 20:18:49', NULL),
 (2, 4, 2, '2025-04-17 04:05:43', '2025-06-01 09:00:00', 3, 0, 15000000.00, 'DaXacNhan', 'DaThanhToan', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
 (3, 2, 3, '2025-04-17 04:05:43', '2025-07-01 07:00:00', 1, 2, 10000000.00, 'DaXacNhan', 'DaThanhToan', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
-(4, 5, 1, '2025-05-29 07:59:03', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'ChuaThanhToan', '2025-05-29 07:59:03', '2025-05-29 07:59:03', NULL),
+(4, 5, 1, '2025-05-29 07:59:03', '2025-06-26 01:00:00', 1, 0, 3000000.00, 'DaXacNhan', 'DaThanhToan', '2025-05-29 07:59:03', '2025-06-09 02:52:18', NULL),
 (5, 5, 1, '2025-05-29 07:59:09', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'ChuaThanhToan', '2025-05-29 07:59:09', '2025-05-29 07:59:09', NULL),
 (6, 5, 1, '2025-05-29 07:59:16', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'ChuaThanhToan', '2025-05-29 07:59:16', '2025-05-29 07:59:16', NULL),
 (7, 5, 1, '2025-05-29 07:59:24', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'ChuaThanhToan', '2025-05-29 07:59:24', '2025-05-29 07:59:24', NULL),
@@ -244,7 +420,8 @@ INSERT INTO `dattour` (`dat_tour_id`, `nguoi_dung_id`, `tour_id`, `ngay_dat`, `n
 (161, 5, 2, '2025-05-31 04:14:10', '2025-06-01 02:00:00', 1, 0, 5000000.00, 'ChoXuLy', '', '2025-05-31 04:14:10', '2025-05-31 04:14:10', NULL),
 (162, 5, 1, '2025-05-31 04:15:42', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', '', '2025-05-31 04:15:42', '2025-05-31 04:15:42', NULL),
 (163, 5, 1, '2025-05-31 04:18:45', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'DaThanhToan', '2025-05-31 04:18:45', '2025-05-31 04:19:23', NULL),
-(164, 5, 1, '2025-06-02 00:42:02', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'DaThanhToan', '2025-06-02 00:42:02', '2025-06-02 00:43:16', NULL);
+(164, 5, 1, '2025-06-02 00:42:02', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'DaThanhToan', '2025-06-02 00:42:02', '2025-06-02 00:43:16', NULL),
+(165, 5, 1, '2025-06-05 04:51:12', '2025-06-26 01:00:00', 1, 1, 4500000.00, 'ChoXuLy', 'DaThanhToan', '2025-06-05 04:51:12', '2025-06-05 04:51:54', NULL);
 
 -- --------------------------------------------------------
 
@@ -287,6 +464,29 @@ INSERT INTO `diadiem` (`dia_diem_id`, `ma_dia_diem`, `mo_ta`, `vi_tri`, `ten_dia
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `diem_danh`
+--
+
+DROP TABLE IF EXISTS `diem_danh`;
+CREATE TABLE IF NOT EXISTS `diem_danh` (
+  `diem_danh_id` int NOT NULL AUTO_INCREMENT,
+  `dat_tour_id` int NOT NULL COMMENT 'ID đơn đặt tour',
+  `nguoi_dung_id` int NOT NULL COMMENT 'ID người tham gia',
+  `huong_dan_vien_id` int NOT NULL COMMENT 'ID hướng dẫn viên điểm danh',
+  `ngay_diem_danh` date NOT NULL COMMENT 'Ngày điểm danh',
+  `trang_thai` enum('CoMat','VangMat','CoPhep') NOT NULL DEFAULT 'VangMat' COMMENT 'Trạng thái điểm danh',
+  `ghi_chu` text COMMENT 'Ghi chú về điểm danh',
+  `thoi_gian_tao` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian tạo',
+  `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
+  PRIMARY KEY (`diem_danh_id`),
+  KEY `dat_tour_id` (`dat_tour_id`),
+  KEY `nguoi_dung_id` (`nguoi_dung_id`),
+  KEY `huong_dan_vien_id` (`huong_dan_vien_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng điểm danh người tham gia tour';
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `exclusions`
 --
 
@@ -300,23 +500,24 @@ CREATE TABLE IF NOT EXISTS `exclusions` (
   `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
   PRIMARY KEY (`exclusion_id`),
   KEY `tour_id` (`tour_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu các khoản loại trừ của tour';
+) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu các khoản loại trừ của tour';
 
 --
 -- Dumping data for table `exclusions`
 --
 
 INSERT INTO `exclusions` (`exclusion_id`, `tour_id`, `noi_dung`, `mo_ta`, `thoi_gian_tao`, `thoi_gian_cap_nhat`) VALUES
-(1, 1, 'Chi phí cá nhân, đồ uống ngoài chương trình, vé tham quan ngoài lịch trình', 'Không bao gồm thuế VAT, chi phí giặt là, nâng hạng phòng, và bồi dưỡng HDV.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(2, 1, 'Vé tham quan các điểm ngoài chương trình', 'Chi phí tham quan Cầu kính Bạch Long (550.000đ/vé) hoặc các điểm tự chọn.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(3, 2, 'Vé máy bay, chi phí ăn uống ngoài thực đơn', 'Không bao gồm vé máy bay khứ hồi, nước uống, rượu bia, và dịch vụ tự chọn.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
 (4, 2, 'Chi phí lặn ngắm san hô', 'Phí lặn ngắm san hô hoặc các hoạt động biển ngoài chương trình.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
 (5, 3, 'Chi phí di chuyển ngoài chương trình', 'Không bao gồm chi phí taxi, xe máy thuê, hoặc dịch vụ giặt là.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
 (6, 3, 'Vé tham quan Vinpearl', 'Vé vào cổng Vinpearl Land không bao gồm trong giá tour.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
 (7, 4, 'Chi phí cá nhân và đồ uống', 'Không bao gồm nước uống, rượu bia, và chi phí mua sắm cá nhân.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
 (8, 4, 'Phí chụp ảnh tại điểm tham quan', 'Chi phí chụp ảnh chuyên nghiệp hoặc thuê trang phục dân tộc.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
 (11, 8, 'Vé tham quan Bà Nà Hills và các hoạt động tự chọn', 'Vé cáp treo, trò chơi tại Bà Nà Hills, và team building bãi biển.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(12, 8, 'Chi phí cá nhân, thuế VAT', 'Không bao gồm chi phí giặt là, nâng hạng phòng, và bồi dưỡng HDV.', '2025-06-02 17:00:00', '2025-06-02 17:00:00');
+(12, 8, 'Chi phí cá nhân, thuế VAT', 'Không bao gồm chi phí giặt là, nâng hạng phòng, và bồi dưỡng HDV.', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
+(16, 1, 'Chi phí cá nhân và đồ uống', 'Không bao gồm nước uống, chi phí cá nhân như giặt là, điện thoại, mua sắm.', '2025-06-06 15:02:03', '2025-06-06 15:02:03'),
+(17, 1, 'Vé vào cổng các địa điểm ngoài chương trình', 'Chi phí vào cổng các điểm tham quan không được đề cập trong chương trình tour.', '2025-06-06 15:02:03', '2025-06-06 15:02:03'),
+(20, 1, 'Chi phí cá nhân và đồ uống', 'Không bao gồm nước uống, chi phí cá nhân như giặt là, điện thoại, mua sắm.', '2025-06-06 15:02:38', '2025-06-06 15:02:38'),
+(21, 1, 'Vé vào cổng các địa điểm ngoài chương trình', 'Chi phí vào cổng các điểm tham quan không được đề cập trong chương trình tour.', '2025-06-06 15:02:38', '2025-06-06 15:02:38');
 
 -- --------------------------------------------------------
 
@@ -427,27 +628,28 @@ CREATE TABLE IF NOT EXISTS `itinerary` (
   `tieu_de` varchar(200) NOT NULL COMMENT 'Tiêu đề lịch trình',
   `thoi_gian_tao` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian tạo',
   `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
+  `gio` time DEFAULT NULL COMMENT 'Giờ thực hiện hoạt động trong ngày',
   PRIMARY KEY (`itinerary_id`),
   KEY `tour_id` (`tour_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin lịch trình của tour';
+) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin lịch trình của tour';
 
 --
 -- Dumping data for table `itinerary`
 --
 
-INSERT INTO `itinerary` (`itinerary_id`, `tour_id`, `ngay`, `tieu_de`, `thoi_gian_tao`, `thoi_gian_cap_nhat`) VALUES
-(1, 1, 1, 'Khám phá trung tâm Đà Lạt', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(2, 1, 2, 'Tham quan ngoại ô Đà Lạt', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(3, 2, 1, 'Khám phá bãi Sao và làng chài', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(4, 2, 2, 'Tham quan Vinpearl và suối Tranh', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(5, 2, 3, 'Tự do khám phá Phú Quốc', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(6, 3, 1, 'Tham quan Vinpearl Nha Trang', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(7, 3, 2, 'Khám phá vịnh Nha Phu', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(8, 4, 1, 'Hành trình đến cột cờ Lũng Cú', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(9, 4, 2, 'Khám phá đèo Mã Pí Lèng', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(12, 8, 1, 'Tham quan Bà Nà Hills', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(13, 8, 2, 'Khám phá Ngũ Hành Sơn', '2025-06-02 17:00:00', '2025-06-02 17:00:00'),
-(14, 8, 3, 'Tự do tại bãi biển Mỹ Khê', '2025-06-02 17:00:00', '2025-06-02 17:00:00');
+INSERT INTO `itinerary` (`itinerary_id`, `tour_id`, `ngay`, `tieu_de`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `gio`) VALUES
+(1, 1, 1, 'Khám phá trung tâm Đà Lạt', '2025-06-02 17:00:00', '2025-06-06 05:50:44', '08:00:00'),
+(2, 1, 2, 'Tham quan ngoại ô Đà Lạt', '2025-06-02 17:00:00', '2025-06-06 05:50:44', '14:00:00'),
+(3, 2, 1, 'Khám phá bãi Sao và làng chài', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '08:30:00'),
+(4, 2, 2, 'Tham quan Vinpearl và suối Tranh', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '14:00:00'),
+(5, 2, 3, 'Tự do khám phá Phú Quốc', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '09:00:00'),
+(6, 3, 1, 'Tham quan Vinpearl Nha Trang', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '10:00:00'),
+(7, 3, 2, 'Khám phá vịnh Nha Phu', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '14:00:00'),
+(8, 4, 1, 'Hành trình đến cột cờ Lũng Cú', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '07:00:00'),
+(9, 4, 2, 'Khám phá đèo Mã Pí Lèng', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '13:00:00'),
+(12, 8, 1, 'Tham quan Bà Nà Hills', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '09:00:00'),
+(13, 8, 2, 'Khám phá Ngũ Hành Sơn', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '14:30:00'),
+(14, 8, 3, 'Tự do tại bãi biển Mỹ Khê', '2025-06-02 17:00:00', '2025-06-06 09:39:07', '16:00:00');
 
 -- --------------------------------------------------------
 
@@ -461,6 +663,7 @@ CREATE TABLE IF NOT EXISTS `itinerary_diadiems` (
   `dia_diem_id` int NOT NULL,
   PRIMARY KEY (`itinerary_id`,`dia_diem_id`),
   UNIQUE KEY `itinerary_diadiems_dia_diem_id_itinerary_id_unique` (`itinerary_id`,`dia_diem_id`),
+  UNIQUE KEY `itinerary_diadiems_itinerary_id_dia_diem_id` (`itinerary_id`,`dia_diem_id`),
   KEY `dia_diem_id` (`dia_diem_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -555,6 +758,38 @@ INSERT INTO `mediatour` (`media_id`, `tour_id`, `loai_media`, `url_media`, `thoi
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `messages`
+--
+
+DROP TABLE IF EXISTS `messages`;
+CREATE TABLE IF NOT EXISTS `messages` (
+  `message_id` int NOT NULL AUTO_INCREMENT COMMENT 'ID của tin nhắn',
+  `group_id` int NOT NULL COMMENT 'ID của nhóm chat',
+  `sender_id` int NOT NULL COMMENT 'ID của người gửi (liên kết với nguoidung)',
+  `content` text NOT NULL COMMENT 'Nội dung tin nhắn',
+  `is_notification` tinyint(1) DEFAULT '0' COMMENT 'True nếu là thông báo từ hướng dẫn viên',
+  `thoi_gian_gui` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian gửi',
+  PRIMARY KEY (`message_id`),
+  KEY `group_id` (`group_id`),
+  KEY `sender_id` (`sender_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin tin nhắn';
+
+--
+-- Dumping data for table `messages`
+--
+
+INSERT INTO `messages` (`message_id`, `group_id`, `sender_id`, `content`, `is_notification`, `thoi_gian_gui`) VALUES
+(1, 1, 2, 'Chào mọi người, mình là Nguyễn Văn A. Mong được đồng hành cùng các bạn!', 0, '2025-06-08 17:30:49'),
+(2, 1, 4, 'Rất vui được tham gia tour này cùng mọi người!', 0, '2025-06-08 17:30:49'),
+(3, 1, 5, 'Hello cả nhóm ^^', 0, '2025-06-08 17:30:49'),
+(4, 1, 9, 'Chào các bạn, mình là hướng dẫn viên của tour Đà Lạt. Mọi thắc mắc cứ hỏi mình nhé!', 1, '2025-06-08 17:30:49'),
+(5, 1, 9, 'Nhớ tập trung tại điểm xuất phát lúc 7:00 sáng ngày 26/06/2025 nhé!', 1, '2025-06-08 17:30:49'),
+(6, 1, 9, 'd', 0, '2025-06-11 06:00:05'),
+(7, 1, 9, 'Moi nguoi tap trung an trua luc 11:00 nha', 0, '2025-06-11 06:01:13');
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `ngay_khoi_hanh`
 --
 
@@ -567,17 +802,17 @@ CREATE TABLE IF NOT EXISTS `ngay_khoi_hanh` (
   `ghi_chu` varchar(255) DEFAULT NULL COMMENT 'Ghi chú thêm nếu cần',
   PRIMARY KEY (`ngay_khoi_hanh_id`),
   KEY `tour_id` (`tour_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu các ngày khởi hành theo từng tour';
+) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu các ngày khởi hành theo từng tour';
 
 --
 -- Dumping data for table `ngay_khoi_hanh`
 --
 
 INSERT INTO `ngay_khoi_hanh` (`ngay_khoi_hanh_id`, `tour_id`, `ngay_khoi_hanh`, `thoi_gian_tao`, `ghi_chu`) VALUES
-(1, 1, '2025-06-26 08:00:00', '2025-06-03 06:18:38', 'Đợt 1'),
+(1, 1, '2025-06-12 08:00:00', '2025-06-03 06:18:38', 'Đợt 1'),
 (2, 1, '2025-07-10 08:00:00', '2025-06-03 06:18:38', 'Đợt 2'),
-(3, 2, '2025-06-20 09:00:00', '2025-06-03 06:18:38', NULL),
-(4, 3, '2025-07-01 07:00:00', '2025-06-03 06:18:38', NULL);
+(3, 2, '2025-06-10 09:00:00', '2025-06-26 06:18:38', NULL),
+(4, 3, '2025-06-01 07:00:00', '2025-06-03 06:18:38', NULL);
 
 -- --------------------------------------------------------
 
@@ -593,7 +828,7 @@ CREATE TABLE IF NOT EXISTS `nguoidung` (
   `email` varchar(100) NOT NULL COMMENT 'Email, duy nhất',
   `so_dien_thoai` varchar(15) NOT NULL COMMENT 'Số điện thoại, duy nhất',
   `mat_khau` varchar(255) DEFAULT NULL,
-  `vai_tro` enum('QuanTri','KhachHang','NhanVien') NOT NULL DEFAULT 'KhachHang' COMMENT 'Vai trò: Quản trị, Khách hàng, Nhân viên',
+  `vai_tro` enum('KhachHang','Agency','QuanTriVien','HuongDanVien') NOT NULL DEFAULT 'KhachHang' COMMENT 'Vai trò: Khách hàng, Đại lý, Quản trị viên, Hướng dẫn viên',
   `trang_thai` enum('BinhThuong','BiKhoa') NOT NULL DEFAULT 'BinhThuong' COMMENT 'Trạng thái: Bình thường, Bị khóa',
   `thoi_gian_tao` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian tạo',
   `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
@@ -605,20 +840,23 @@ CREATE TABLE IF NOT EXISTS `nguoidung` (
   KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`),
   KEY `idx_nguoidung_email` (`email`),
   KEY `idx_nguoidung_so_dien_thoai` (`so_dien_thoai`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin người dùng';
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin người dùng';
 
 --
 -- Dumping data for table `nguoidung`
 --
 
 INSERT INTO `nguoidung` (`nguoi_dung_id`, `ten_dang_nhap`, `ho_ten`, `email`, `so_dien_thoai`, `mat_khau`, `vai_tro`, `trang_thai`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `nguoi_cap_nhat`) VALUES
-(1, 'admin1', 'Quản Trị Viên 1', 'admin1@xai.com', '0901234567', 'hashed_password', 'QuanTri', 'BinhThuong', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
+(1, 'admin1', 'Quản Trị Viên 1', 'admin1@xai.com', '0901234567', 'hashed_password', 'QuanTriVien', 'BinhThuong', '2025-04-17 04:05:43', '2025-06-06 06:39:32', NULL),
 (2, 'user1', 'Nguyễn Văn A', 'user1@xai.com', '0901234568', 'hashed_password', 'KhachHang', 'BinhThuong', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
-(3, 'employee1', 'Trần Thị B', 'employee1@xai.com', '0901234569', 'hashed_password', 'NhanVien', 'BinhThuong', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
+(3, 'employee', 'Trần Thị B', 'employee1@xai.com', '0901234569', 'hashed_password', 'HuongDanVien', 'BinhThuong', '2025-04-17 04:05:43', '2025-06-06 06:39:24', NULL),
 (4, 'user2', 'Lê Văn B', 'user2@xai.com', '0901234570', 'hashed_password', 'KhachHang', 'BinhThuong', '2025-04-17 04:05:43', '2025-04-17 04:05:43', NULL),
 (5, 'tuyen', 'tra thi ngoc tuyen', 'tuyen@gmail.com', '0223456789', '$2b$10$NdwYY2uSJTBfrj/cNQiW9..FBckcS2SxwjBy9DEOjvkrV8dL5kbrO', 'KhachHang', 'BinhThuong', '2025-05-29 07:58:49', '2025-05-29 07:58:49', NULL),
-(6, 'admin', 'Administrator', 'admin@tourapp.com', '', 'admin123', 'QuanTri', 'BinhThuong', '2025-06-01 13:26:14', '2025-06-01 13:26:14', NULL),
-(8, 'nam', 'Nguyen Van Nam', 'nam@gmail.com', '0123456876', '$2b$10$DpmlOXqq/bKVgM0iGc5mgOpyaB9fn/2w.1g7/hftVZBwRnv2/VLiG', 'KhachHang', 'BinhThuong', '2025-06-02 00:45:29', '2025-06-02 00:45:29', NULL);
+(6, 'admin', 'Administrator', 'admin@tourapp.com', '', '$2b$10$o4uyYCMLnZuo9ZDz7cskweWSgRh1JBfyU/KeLjEGlmvxc.Rn0txWu', 'QuanTriVien', 'BinhThuong', '2025-06-01 13:26:14', '2025-06-06 06:39:04', NULL),
+(7, 'QTV', 'quantrivien', 'admin@gmail.com', '0123456795', 'admin123', 'QuanTriVien', 'BinhThuong', '2025-06-04 07:44:21', '2025-06-06 06:38:51', NULL),
+(8, 'nam', 'Nguyen Van Nam', 'nam@gmail.com', '0123456876', '$2b$10$DpmlOXqq/bKVgM0iGc5mgOpyaB9fn/2w.1g7/hftVZBwRnv2/VLiG', 'KhachHang', 'BinhThuong', '2025-06-02 00:45:29', '2025-06-02 00:45:29', NULL),
+(9, 'huongdanvien', 'huong dan vien', 'hdv@gmail.com', '032145689', '$2b$10$iUTeBYDi.FXhwHJ6vGxKWuhW7nBFlrYh6lTwH.ESC5QU8kEM2XDEa', 'HuongDanVien', 'BinhThuong', '2025-06-06 15:13:43', '2025-06-06 15:15:01', NULL),
+(10, 'agency', 'Công Ty Du Lịch ABC', 'agency@example.com', '0912345678', '9fef29478216ca1675e9f435809a618fadd9f24f11b57d46f3cb4dddbee4d67e', 'Agency', 'BinhThuong', '2025-06-06 20:00:00', '2025-06-06 20:00:00', NULL);
 
 -- --------------------------------------------------------
 
@@ -649,6 +887,38 @@ INSERT INTO `phanhoidanhgia` (`phan_hoi_id`, `danh_gia_id`, `nhan_vien_id`, `noi
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `phan_cong_tour`
+--
+
+DROP TABLE IF EXISTS `phan_cong_tour`;
+CREATE TABLE IF NOT EXISTS `phan_cong_tour` (
+  `phan_cong_id` int NOT NULL AUTO_INCREMENT,
+  `tour_id` int NOT NULL COMMENT 'ID của tour',
+  `huong_dan_vien_id` int NOT NULL COMMENT 'ID của hướng dẫn viên (liên kết với nguoi_dung_id)',
+  `trang_thai` enum('ChuaNhan','DaNhan','HoanThanh') NOT NULL DEFAULT 'ChuaNhan' COMMENT 'Trạng thái phân công',
+  `ghi_chu` text COMMENT 'Ghi chú (tùy chọn)',
+  `thoi_gian_tao` timestamp NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời gian tạo',
+  `thoi_gian_cap_nhat` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời gian cập nhật',
+  `ngay_khoi_hanh_id` int NOT NULL,
+  PRIMARY KEY (`phan_cong_id`),
+  KEY `tour_id` (`tour_id`),
+  KEY `huong_dan_vien_id` (`huong_dan_vien_id`),
+  KEY `fk_phancong_ngaykhoihanh` (`ngay_khoi_hanh_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin phân công tour cho hướng dẫn viên';
+
+--
+-- Dumping data for table `phan_cong_tour`
+--
+
+INSERT INTO `phan_cong_tour` (`phan_cong_id`, `tour_id`, `huong_dan_vien_id`, `trang_thai`, `ghi_chu`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `ngay_khoi_hanh_id`) VALUES
+(2, 1, 3, 'DaNhan', 'Ghi chú thêm', '2025-06-06 16:50:05', '2025-06-09 06:32:16', 1),
+(6, 1, 9, 'DaNhan', 'ghi chú', '2025-06-07 02:32:22', '2025-06-09 06:32:16', 1),
+(7, 2, 9, 'DaNhan', 'Đang thực hiện tour Phú Quốc', '2025-06-09 05:55:34', '2025-06-09 06:36:57', 2),
+(8, 3, 9, 'HoanThanh', 'Đã hoàn thành tour Nha Trang', '2025-06-09 05:56:50', '2025-06-09 06:32:16', 4);
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `thanhtoan`
 --
 
@@ -668,7 +938,7 @@ CREATE TABLE IF NOT EXISTS `thanhtoan` (
   PRIMARY KEY (`thanh_toan_id`),
   KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`),
   KEY `idx_thanhtoan_dat_tour_id` (`dat_tour_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=69 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin thanh toán';
+) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin thanh toán';
 
 --
 -- Dumping data for table `thanhtoan`
@@ -741,7 +1011,8 @@ INSERT INTO `thanhtoan` (`thanh_toan_id`, `dat_tour_id`, `txn_ref`, `so_tien`, `
 (65, 161, '161', 5000000.00, '2025-05-31 04:14:10', 'VNPay', 'ChoXuLy', NULL, '2025-05-31 04:14:10', '2025-05-31 04:14:10', NULL),
 (66, 162, '162', 3000000.00, '2025-05-31 04:15:42', 'VNPay', 'ChoXuLy', NULL, '2025-05-31 04:15:42', '2025-05-31 04:15:42', NULL),
 (67, 163, '163', 3000000.00, '2025-05-31 04:18:45', 'VNPay', 'ChoXuLy', NULL, '2025-05-31 04:18:45', '2025-05-31 04:18:45', NULL),
-(68, 164, '164', 3000000.00, '2025-06-02 00:42:02', 'VNPay', 'ChoXuLy', NULL, '2025-06-02 00:42:02', '2025-06-02 00:42:02', NULL);
+(68, 164, '164', 3000000.00, '2025-06-02 00:42:02', 'VNPay', 'ChoXuLy', NULL, '2025-06-02 00:42:02', '2025-06-02 00:42:02', NULL),
+(69, 165, '165', 4500000.00, '2025-06-05 04:51:12', 'VNPay', 'ChoXuLy', NULL, '2025-06-05 04:51:12', '2025-06-05 04:51:12', NULL);
 
 -- --------------------------------------------------------
 
@@ -776,29 +1047,6 @@ INSERT INTO `thongbao` (`thong_bao_id`, `tieu_de`, `mo_ta`, `lien_ket`, `trang_t
 -- --------------------------------------------------------
 
 --
--- Table structure for table `tour`
---
-
-DROP TABLE IF EXISTS `tour`;
-CREATE TABLE IF NOT EXISTS `tour` (
-  `tour_id` int NOT NULL AUTO_INCREMENT COMMENT 'ID tour',
-  `ten_tour` varchar(200) NOT NULL COMMENT 'Tên tour',
-  `mo_ta` text COMMENT 'Mô tả tour',
-  `gia_tour` decimal(10,2) NOT NULL COMMENT 'Giá tour',
-  `so_ngay` int NOT NULL COMMENT 'Số ngày của tour',
-  `so_dem` int NOT NULL COMMENT 'Số đêm của tour',
-  `so_cho` int NOT NULL COMMENT 'Số chỗ còn trống',
-  `trang_thai` enum('active','inactive') DEFAULT 'active' COMMENT 'Trạng thái tour',
-  `nguoi_cap_nhat` int NOT NULL COMMENT 'ID người cập nhật',
-  `thoi_gian_tao` datetime DEFAULT NULL COMMENT 'Thời gian tạo',
-  `thoi_gian_cap_nhat` datetime DEFAULT NULL COMMENT 'Thời gian cập nhật',
-  PRIMARY KEY (`tour_id`),
-  KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `tourdulich`
 --
 
@@ -820,23 +1068,41 @@ CREATE TABLE IF NOT EXISTS `tourdulich` (
   `nguoi_cap_nhat` int DEFAULT NULL COMMENT 'Người cập nhật (liên kết với nguoi_dung_id)',
   `ngay_ket_thuc` datetime DEFAULT NULL COMMENT 'Ngày kết thúc tour',
   `ngay_khoi_hanh_id` int DEFAULT NULL COMMENT 'ID ngày khởi hành chính',
+  `agency_id` int DEFAULT NULL COMMENT 'ID của đại lý tạo tour',
   PRIMARY KEY (`tour_id`),
   UNIQUE KEY `ma_tour` (`ma_tour`),
+  UNIQUE KEY `tourdulich_ma_tour` (`ma_tour`),
   KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`),
   KEY `idx_tour_code` (`ma_tour`),
-  KEY `fk_tourdulich_ngay_khoi_hanh` (`ngay_khoi_hanh_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin tour du lịch';
+  KEY `fk_tourdulich_ngay_khoi_hanh` (`ngay_khoi_hanh_id`),
+  KEY `tourdulich_ibfk_2` (`agency_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin tour du lịch';
 
 --
 -- Dumping data for table `tourdulich`
 --
 
-INSERT INTO `tourdulich` (`tour_id`, `ma_tour`, `ten_tour`, `diem_khoi_hanh`, `diem_den`, `gia`, `so_luong_toi_thieu`, `so_luong_toi_da`, `mo_ta`, `nhom_tour`, `trang_thai`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `nguoi_cap_nhat`, `ngay_ket_thuc`, `ngay_khoi_hanh_id`) VALUES
-(1, 'T001', 'Tour Đà Lạt 3N2Đ', 'TP.HCM', 'Đà Lạt', 3000000.00, 10, 20, 'Khám phá Đà Lạt thơ mộng trong 3 ngày 2 đêm! Tham quan Hồ Xuân Hương lấp lánh, đồi chè Cầu Đất xanh mướt, và Thung Lũng Tình Yêu ngập hoa. Trải nghiệm chợ đêm sôi động, thưởng thức cà phê sáng trong không khí se lạnh, và khám phá văn hóa cồng chiêng Tây Nguyên. Hành trình mang đến kỳ nghỉ thư giãn, lý tưởng cho gia đình và bạn bè.', 'GiaDinh', 'Mo', '2025-04-17 04:05:43', '2025-06-03 06:12:09', NULL, '2025-05-29 18:00:00', NULL),
-(2, 'T002', 'Tour Phú Quốc 4N3Đ', 'Hà Nội', 'Phú Quốc', 5000000.00, 15, 30, 'Tham gia hành trình 4 ngày 3 đêm đến Phú Quốc, hòn đảo ngọc tuyệt đẹp! Thư giãn tại Bãi Sao cát trắng mịn, khám phá làng chài Hàm Ninh mộc mạc, và vui chơi tại Vinpearl Land sôi động. Thưởng thức hải sản tươi ngon, lặn ngắm san hô, và trải nghiệm hoàng hôn rực rỡ. Tour phiêu lưu này hứa hẹn mang lại những kỷ niệm khó quên!', 'PhieuLuu', 'Mo', '2025-04-17 04:05:43', '2025-06-03 06:12:09', NULL, '2025-06-23 17:00:00', NULL),
-(3, 'T003', 'Tour Nha Trang 3N2Đ', 'Đà Nẵng', 'Nha Trang', 4000000.00, 8, 25, 'Khám phá Nha Trang trong 3 ngày 2 đêm đầy thú vị! Tham quan Vinpearl Land với các trò chơi hấp dẫn, ngắm cảnh vịnh Nha Phu thơ mộng, và thư giãn tại bãi biển Dốc Lết. Trải nghiệm lặn biển ngắm san hô, thưởng thức đặc sản hải sản, và khám phá văn hóa Chăm tại tháp Bà Ponagar. Hành trình nghỉ dưỡng hoàn hảo cho mọi du khách yêu biển!', 'NghiDuong', 'Mo', '2025-04-17 04:05:43', '2025-06-03 06:12:09', NULL, '2025-07-03 16:00:00', NULL),
-(4, 'T004', 'Tour Hà Giang 3N2Đ', 'Tp.HCM', 'Hà Giang', 29500000.00, 1, 2, 'Hành trình 3 ngày 2 đêm đến Hà Giang đưa bạn chạm đến cực Bắc Việt Nam! Khám phá cột cờ Lũng Cú hùng vĩ, chiêm ngưỡng đèo Mã Pí Lèng ngoạn mục, và ghé chợ phiên Đồng Văn đầy màu sắc. Trải nghiệm văn hóa dân tộc H’Mông, thưởng thức thắng cố, và ngắm hoa tam giác mạch. Tour dành cho những tâm hồn yêu thiên nhiên và phiêu lưu!', 'GiaDinh', 'ChoDuyet', '2025-05-31 02:10:59', '2025-06-03 06:12:09', NULL, '2025-05-27 09:10:59', NULL),
-(8, 'T008', 'Tour Đà Nẵng 4N3Đ', 'TP.HCM', 'Đà Nẵng', 3500000.00, 5, 20, 'Khám phá Đà Nẵng trong 4 ngày 3 đêm đầy thư giãn! Tham quan Bà Nà Hills với làng Pháp cổ kính, chiêm ngưỡng Ngũ Hành Sơn độc đáo, và tận hưởng bãi biển Mỹ Khê xanh mát. Trải nghiệm cầu Rồng phun lửa, thưởng thức đặc sản miền Trung, và tự do mua sắm tại chợ Hàn. Tour nghỉ dưỡng lý tưởng cho gia đình và nhóm bạn!', 'NghiDuong', 'ChoDuyet', '2025-06-02 02:29:00', '2025-06-03 06:12:09', NULL, '2025-07-03 11:00:00', NULL);
+INSERT INTO `tourdulich` (`tour_id`, `ma_tour`, `ten_tour`, `diem_khoi_hanh`, `diem_den`, `gia`, `so_luong_toi_thieu`, `so_luong_toi_da`, `mo_ta`, `nhom_tour`, `trang_thai`, `thoi_gian_tao`, `thoi_gian_cap_nhat`, `nguoi_cap_nhat`, `ngay_ket_thuc`, `ngay_khoi_hanh_id`, `agency_id`) VALUES
+(1, 'T001', 'Tour Đà Lạt 3N2Đ', 'TP.HCM', 'Đà Lạt', 3000000.00, 10, 20, 'Khám phá Đà Lạt thơ mộng trong 3 ngày 2 đêm! Tham quan Hồ Xuân Hương lấp lánh, đồi chè Cầu Đất xanh mướt, và Thung Lũng Tình Yêu ngập hoa. Trải nghiệm chợ đêm sôi động, thưởng thức cà phê sáng trong không khí se lạnh, và khám phá văn hóa cồng chiêng Tây Nguyên. Hành trình mang đến kỳ nghỉ thư giãn, lý tưởng cho gia đình và bạn bè.', 'GiaDinh', 'Huy', '2025-04-17 04:05:43', '2025-06-04 19:25:37', NULL, '2025-05-29 18:00:00', 1, NULL),
+(2, 'T002', 'Tour Phú Quốc 4N3Đ', 'Hà Nội', 'Phú Quốc', 5000000.00, 15, 30, 'Tham gia hành trình 4 ngày 3 đêm đến Phú Quốc, hòn đảo ngọc tuyệt đẹp! Thư giãn tại Bãi Sao cát trắng mịn, khám phá làng chài Hàm Ninh mộc mạc, và vui chơi tại Vinpearl Land sôi động. Thưởng thức hải sản tươi ngon, lặn ngắm san hô, và trải nghiệm hoàng hôn rực rỡ. Tour phiêu lưu này hứa hẹn mang lại những kỷ niệm khó quên!', 'PhieuLuu', 'Huy', '2025-04-17 04:05:43', '2025-06-04 18:47:41', NULL, '2025-06-23 17:00:00', 3, NULL),
+(3, 'T003', 'Tour Nha Trang 3N2Đ', 'Đà Nẵng', 'Nha Trang', 4000000.00, 8, 25, 'Khám phá Nha Trang trong 3 ngày 2 đêm đầy thú vị! Tham quan Vinpearl Land với các trò chơi hấp dẫn, ngắm cảnh vịnh Nha Phu thơ mộng, và thư giãn tại bãi biển Dốc Lết. Trải nghiệm lặn biển ngắm san hô, thưởng thức đặc sản hải sản, và khám phá văn hóa Chăm tại tháp Bà Ponagar. Hành trình nghỉ dưỡng hoàn hảo cho mọi du khách yêu biển!', 'NghiDuong', 'Huy', '2025-04-17 04:05:43', '2025-06-04 18:47:10', NULL, '2025-07-03 16:00:00', 4, NULL),
+(4, 'T004', 'Tour Hà Giang 3N2Đ', 'Tp.HCM', 'Hà Giang', 29500000.00, 1, 2, 'Hành trình 3 ngày 2 đêm đến Hà Giang đưa bạn chạm đến cực Bắc Việt Nam! Khám phá cột cờ Lũng Cú hùng vĩ, chiêm ngưỡng đèo Mã Pí Lèng ngoạn mục, và ghé chợ phiên Đồng Văn đầy màu sắc. Trải nghiệm văn hóa dân tộc H’Mông, thưởng thức thắng cố, và ngắm hoa tam giác mạch. Tour dành cho những tâm hồn yêu thiên nhiên và phiêu lưu!', 'GiaDinh', 'Huy', '2025-05-31 02:10:59', '2025-06-08 23:10:46', NULL, '2025-05-27 09:10:59', 4, NULL),
+(8, 'T008', 'Tour Đà Nẵng 4N3Đ', 'TP.HCM', 'Đà Nẵng', 3500000.00, 5, 20, 'Khám phá Đà Nẵng trong 4 ngày 3 đêm đầy thư giãn! Tham quan Bà Nà Hills với làng Pháp cổ kính, chiêm ngưỡng Ngũ Hành Sơn độc đáo, và tận hưởng bãi biển Mỹ Khê xanh mát. Trải nghiệm cầu Rồng phun lửa, thưởng thức đặc sản miền Trung, và tự do mua sắm tại chợ Hàn. Tour nghỉ dưỡng lý tưởng cho gia đình và nhóm bạn!', 'NghiDuong', 'Huy', '2025-06-02 02:29:00', '2025-06-08 23:10:57', NULL, '2025-07-03 11:00:00', 4, NULL);
+
+--
+-- Triggers `tourdulich`
+--
+DROP TRIGGER IF EXISTS `after_tour_confirmed`;
+DELIMITER $$
+CREATE TRIGGER `after_tour_confirmed` AFTER UPDATE ON `tourdulich` FOR EACH ROW BEGIN
+  IF NEW.trang_thai = 'Mo' AND OLD.trang_thai != 'Mo' THEN
+    INSERT INTO `chat_groups` (`tour_id`, `group_name`)
+    SELECT NEW.tour_id, CONCAT(NEW.ten_tour, ' - ', DATE_FORMAT(NEW.ngay_khoi_hanh_id, '%d/%m/%Y'))
+    FROM `tourdulich` WHERE tour_id = NEW.tour_id;
+  END IF;
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -854,7 +1120,7 @@ CREATE TABLE IF NOT EXISTS `tour_diadiem` (
   UNIQUE KEY `tour_dia_diem_unique` (`tour_id`,`dia_diem_id`),
   KEY `tour_id` (`tour_id`),
   KEY `dia_diem_id` (`dia_diem_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng liên kết giữa tour và địa điểm';
+) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng liên kết giữa tour và địa điểm';
 
 --
 -- Dumping data for table `tour_diadiem`
@@ -888,7 +1154,7 @@ CREATE TABLE IF NOT EXISTS `tour_hotel` (
   UNIQUE KEY `tour_hotel_unique` (`tour_id`,`hotel_id`),
   KEY `tour_id` (`tour_id`),
   KEY `hotel_id` (`hotel_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng liên kết giữa tour và khách sạn';
+) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng liên kết giữa tour và khách sạn';
 
 --
 -- Dumping data for table `tour_hotel`
@@ -906,22 +1172,6 @@ INSERT INTO `tour_hotel` (`tour_hotel_id`, `tour_id`, `hotel_id`, `thoi_gian_tao
 -- --------------------------------------------------------
 
 --
--- Table structure for table `tour_hotels`
---
-
-DROP TABLE IF EXISTS `tour_hotels`;
-CREATE TABLE IF NOT EXISTS `tour_hotels` (
-  `createdAt` datetime NOT NULL,
-  `updatedAt` datetime NOT NULL,
-  `tour_id` int NOT NULL,
-  `hotel_id` int NOT NULL,
-  PRIMARY KEY (`tour_id`,`hotel_id`),
-  KEY `hotel_id` (`hotel_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `tour_inclusion`
 --
 
@@ -935,7 +1185,7 @@ CREATE TABLE IF NOT EXISTS `tour_inclusion` (
   UNIQUE KEY `tour_inclusion_unique` (`tour_id`,`inclusion_id`),
   KEY `tour_id` (`tour_id`),
   KEY `inclusion_id` (`inclusion_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng liên kết giữa tour và dịch vụ bao gồm';
+) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng liên kết giữa tour và dịch vụ bao gồm';
 
 --
 -- Dumping data for table `tour_inclusion`
@@ -950,25 +1200,22 @@ INSERT INTO `tour_inclusion` (`tour_inclusion_id`, `tour_id`, `inclusion_id`, `t
 (28, 8, 14, '2025-06-03 03:55:00'),
 (29, 8, 15, '2025-06-03 03:55:00');
 
--- --------------------------------------------------------
-
---
--- Table structure for table `tour_inclusions`
---
-
-DROP TABLE IF EXISTS `tour_inclusions`;
-CREATE TABLE IF NOT EXISTS `tour_inclusions` (
-  `createdAt` datetime NOT NULL,
-  `updatedAt` datetime NOT NULL,
-  `tour_id` int NOT NULL,
-  `inclusion_id` int NOT NULL,
-  PRIMARY KEY (`tour_id`,`inclusion_id`),
-  KEY `inclusion_id` (`inclusion_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
 --
 -- Constraints for dumped tables
 --
+
+--
+-- Constraints for table `agency`
+--
+ALTER TABLE `agency`
+  ADD CONSTRAINT `agency_ibfk_1` FOREIGN KEY (`nguoi_dung_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `agency_ibfk_2` FOREIGN KEY (`nguoi_cap_nhat`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `chat_groups`
+--
+ALTER TABLE `chat_groups`
+  ADD CONSTRAINT `chat_groups_ibfk_1` FOREIGN KEY (`tour_id`) REFERENCES `tourdulich` (`tour_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `danhgia`
@@ -983,6 +1230,14 @@ ALTER TABLE `dattour`
   ADD CONSTRAINT `dattour_ibfk_1` FOREIGN KEY (`nguoi_dung_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE,
   ADD CONSTRAINT `dattour_ibfk_2` FOREIGN KEY (`tour_id`) REFERENCES `tourdulich` (`tour_id`) ON DELETE CASCADE,
   ADD CONSTRAINT `dattour_ibfk_3` FOREIGN KEY (`nguoi_cap_nhat`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `diem_danh`
+--
+ALTER TABLE `diem_danh`
+  ADD CONSTRAINT `diem_danh_ibfk_1` FOREIGN KEY (`dat_tour_id`) REFERENCES `dattour` (`dat_tour_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `diem_danh_ibfk_2` FOREIGN KEY (`nguoi_dung_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `diem_danh_ibfk_3` FOREIGN KEY (`huong_dan_vien_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `exclusions`
@@ -1024,6 +1279,13 @@ ALTER TABLE `mediatour`
   ADD CONSTRAINT `mediatour_ibfk_1` FOREIGN KEY (`tour_id`) REFERENCES `tourdulich` (`tour_id`) ON DELETE CASCADE;
 
 --
+-- Constraints for table `messages`
+--
+ALTER TABLE `messages`
+  ADD CONSTRAINT `messages_ibfk_1` FOREIGN KEY (`group_id`) REFERENCES `chat_groups` (`group_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `messages_ibfk_2` FOREIGN KEY (`sender_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE;
+
+--
 -- Constraints for table `ngay_khoi_hanh`
 --
 ALTER TABLE `ngay_khoi_hanh`
@@ -1043,6 +1305,14 @@ ALTER TABLE `phanhoidanhgia`
   ADD CONSTRAINT `phanhoidanhgia_ibfk_2` FOREIGN KEY (`nhan_vien_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE;
 
 --
+-- Constraints for table `phan_cong_tour`
+--
+ALTER TABLE `phan_cong_tour`
+  ADD CONSTRAINT `fk_phancong_ngaykhoihanh` FOREIGN KEY (`ngay_khoi_hanh_id`) REFERENCES `ngay_khoi_hanh` (`ngay_khoi_hanh_id`),
+  ADD CONSTRAINT `phan_cong_tour_ibfk_1` FOREIGN KEY (`tour_id`) REFERENCES `tourdulich` (`tour_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `phan_cong_tour_ibfk_2` FOREIGN KEY (`huong_dan_vien_id`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE;
+
+--
 -- Constraints for table `thanhtoan`
 --
 ALTER TABLE `thanhtoan`
@@ -1056,17 +1326,12 @@ ALTER TABLE `thongbao`
   ADD CONSTRAINT `thongbao_ibfk_1` FOREIGN KEY (`nguoi_tao`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `tour`
---
-ALTER TABLE `tour`
-  ADD CONSTRAINT `tour_ibfk_1` FOREIGN KEY (`nguoi_cap_nhat`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON UPDATE CASCADE;
-
---
 -- Constraints for table `tourdulich`
 --
 ALTER TABLE `tourdulich`
   ADD CONSTRAINT `fk_tourdulich_ngay_khoi_hanh` FOREIGN KEY (`ngay_khoi_hanh_id`) REFERENCES `ngay_khoi_hanh` (`ngay_khoi_hanh_id`) ON DELETE SET NULL,
-  ADD CONSTRAINT `tourdulich_ibfk_1` FOREIGN KEY (`nguoi_cap_nhat`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE SET NULL;
+  ADD CONSTRAINT `tourdulich_ibfk_1` FOREIGN KEY (`nguoi_cap_nhat`) REFERENCES `nguoidung` (`nguoi_dung_id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `tourdulich_ibfk_2` FOREIGN KEY (`agency_id`) REFERENCES `agency` (`agency_id`) ON DELETE SET NULL;
 
 --
 -- Constraints for table `tour_diadiem`
@@ -1083,25 +1348,11 @@ ALTER TABLE `tour_hotel`
   ADD CONSTRAINT `tour_hotel_ibfk_2` FOREIGN KEY (`hotel_id`) REFERENCES `hotel_list` (`hotel_id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `tour_hotels`
---
-ALTER TABLE `tour_hotels`
-  ADD CONSTRAINT `tour_hotels_ibfk_1` FOREIGN KEY (`tour_id`) REFERENCES `tour` (`tour_id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  ADD CONSTRAINT `tour_hotels_ibfk_2` FOREIGN KEY (`hotel_id`) REFERENCES `hotel_list` (`hotel_id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
---
 -- Constraints for table `tour_inclusion`
 --
 ALTER TABLE `tour_inclusion`
   ADD CONSTRAINT `tour_inclusion_ibfk_1` FOREIGN KEY (`tour_id`) REFERENCES `tourdulich` (`tour_id`) ON DELETE CASCADE,
   ADD CONSTRAINT `tour_inclusion_ibfk_2` FOREIGN KEY (`inclusion_id`) REFERENCES `inclusion` (`inclusion_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `tour_inclusions`
---
-ALTER TABLE `tour_inclusions`
-  ADD CONSTRAINT `tour_inclusions_ibfk_1` FOREIGN KEY (`tour_id`) REFERENCES `tourdulich` (`tour_id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  ADD CONSTRAINT `tour_inclusions_ibfk_2` FOREIGN KEY (`inclusion_id`) REFERENCES `inclusion` (`inclusion_id`) ON DELETE CASCADE ON UPDATE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

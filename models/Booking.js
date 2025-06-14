@@ -20,7 +20,7 @@ const Booking = sequelize.define('Booking', {
   ngay_dat: {
     type: DataTypes.DATE,
     allowNull: true,
-    defaultValue: DataTypes.NOW, // Sửa ở đây
+    defaultValue: DataTypes.NOW,
     comment: 'Ngày đặt tour',
   },
   ngay_khoi_hanh: {
@@ -58,13 +58,13 @@ const Booking = sequelize.define('Booking', {
   thoi_gian_tao: {
     type: DataTypes.DATE,
     allowNull: true,
-    defaultValue: DataTypes.NOW, // Sửa ở đây
+    defaultValue: DataTypes.NOW,
     comment: 'Thời gian tạo',
   },
   thoi_gian_cap_nhat: {
     type: DataTypes.DATE,
     allowNull: true,
-    defaultValue: DataTypes.NOW, // Sửa ở đây
+    defaultValue: DataTypes.NOW,
     comment: 'Thời gian cập nhật',
   },
   nguoi_cap_nhat: {
@@ -76,5 +76,38 @@ const Booking = sequelize.define('Booking', {
   tableName: 'dattour',
   timestamps: false,
 });
+
+// Define associations
+Booking.associate = (models) => {
+  // Association với User (người đặt tour)
+  Booking.belongsTo(models.User, { 
+    foreignKey: 'nguoi_dung_id', 
+    as: 'nguoi_dat_tour' 
+  });
+
+  // Association với User (người cập nhật)
+  Booking.belongsTo(models.User, { 
+    foreignKey: 'nguoi_cap_nhat', 
+    as: 'nguoi_cap_nhat_user' 
+  });
+
+  // Association với Tour
+  Booking.belongsTo(models.Tour, { 
+    foreignKey: 'tour_id', 
+    as: 'tour' 
+  });
+
+  // Association với ThanhToan
+  Booking.hasMany(models.ThanhToan, { 
+    foreignKey: 'dat_tour_id', 
+    as: 'thanh_toan' 
+  });
+
+  // Association với DiemDanh
+  Booking.hasMany(models.DiemDanh, {
+    foreignKey: 'dat_tour_id',
+    as: 'diem_danh'
+  });
+};
 
 module.exports = Booking;

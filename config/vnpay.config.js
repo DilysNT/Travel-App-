@@ -13,7 +13,7 @@ const config = {
     vnp_TxnRef: '1234567890',
     vnp_OrderInfo: 'Thanh toán đơn hàng',
     vnp_Amount: 100000,
-    vnp_ReturnUrl: 'http://localhost:5000/api/vnpay/payment-result',
+    vnp_ReturnUrl: 'http://10.0.2.2:5000/api/vnpay/payment-result',
     vnp_OrderType: 'other',
     vnp_Locale: 'vn',
     vnp_BankCode: 'NCB',

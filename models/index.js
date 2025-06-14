@@ -1,3 +1,4 @@
+const express = require('express');
 const { sequelize } = require('../config/db');
 
 // Import models
@@ -14,6 +15,11 @@ const TourDiadiem = require('./TourDiadiem');
 const Media = require('./Media');
 const ItineraryDiadiem = require('./ItineraryDiadiem');
 const TourHotel = require('./TourHotel');
+const DiemDanh = require('./DiemDanh');
+const PhanCongTour = require('./PhanCongTour');
+const DatTour = require('./DatTour');
+const ThongBao = require('./ThongBao');
+const NgayKhoiHanh = require('./NgayKhoiHanh');
 
 // Initialize models
 const models = {
@@ -29,7 +35,12 @@ const models = {
   TourDiadiem,
   Media,
   ItineraryDiadiem,
-  TourHotel
+  TourHotel,
+  DiemDanh,
+  PhanCongTour,
+  DatTour,
+  ThongBao,
+  NgayKhoiHanh
 };
 
 // Define associations
@@ -50,12 +61,6 @@ Tour.hasMany(Exclusions, { foreignKey: 'tour_id', as: 'exclusions' });
 Exclusions.belongsTo(Tour, { foreignKey: 'tour_id', as: 'tour' });
 
 Tour.belongsTo(User, { foreignKey: 'nguoi_cap_nhat', as: 'nguoi_cap_nhat_user' });
-
-Booking.belongsTo(User, { foreignKey: 'nguoi_dung_id', as: 'user' });
-Booking.belongsTo(User, { foreignKey: 'nguoi_cap_nhat', as: 'nguoi_cap_nhat_user' });
-Booking.belongsTo(Tour, { foreignKey: 'tour_id', as: 'tour' });
-Booking.hasMany(ThanhToan, { foreignKey: 'dat_tour_id', as: 'thanh_toan' });
-ThanhToan.belongsTo(Booking, { foreignKey: 'dat_tour_id' });
 
 Tour.belongsToMany(Diadiem, { 
   through: TourDiadiem, 
@@ -123,8 +128,43 @@ Inclusion.belongsToMany(Tour, {
   as: 'tours'
 });
 
+// DiemDanh associations
+DiemDanh.belongsTo(DatTour, {
+    foreignKey: 'dat_tour_id',
+    as: 'DatTour'
+});
+
+DiemDanh.belongsTo(User, {
+    foreignKey: 'nguoi_dung_id',
+    as: 'NguoiDung'
+});
+
+DiemDanh.belongsTo(User, {
+    foreignKey: 'huong_dan_vien_id',
+    as: 'HuongDanVien'
+});
+
+DiemDanh.belongsTo(ThongBao, {
+    foreignKey: 'thong_bao_id',
+    as: 'ThongBao'
+});
+
+// DatTour associations
+DatTour.belongsTo(User, {
+    foreignKey: 'nguoi_dung_id',
+    as: 'NguoiDung'
+});
+
+DatTour.belongsTo(Tour, {
+    foreignKey: 'tour_id',
+    as: 'Tour'
+});
+
 // Sync database
 sequelize.sync({ force: false }).then(() => console.log('Database synced'));
+
+const app = express();
+app.use(express.json());
 
 module.exports = {
   sequelize,

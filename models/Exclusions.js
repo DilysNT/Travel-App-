@@ -19,6 +19,11 @@ const Exclusions = sequelize.define('Exclusions', {
     type: DataTypes.TEXT,
     allowNull: false,
     comment: 'Nội dung điều kiện loại trừ'
+  },
+  mo_ta: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    comment: 'Mô tả chi tiết điều kiện loại trừ'
   }
   
 }, {

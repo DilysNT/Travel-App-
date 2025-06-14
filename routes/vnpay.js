@@ -78,9 +78,10 @@ router.post('/create-payment', async (req, res) => {
 
 router.get('/payment-result', async (req, res) => {
     try {
-       
+        console.log('Payment result received:', req.query);
 
         if (!req.query || Object.keys(req.query).length === 0) {
+            console.log('No query parameters received');
             return res.status(400).send(`
                 <html>
                     <head>
@@ -113,9 +114,14 @@ router.get('/payment-result', async (req, res) => {
         }
         signData = signData.slice(0, -1);
 
+        console.log('Sign data:', signData);
+        console.log('Secure hash from VNPay:', secureHash);
+
         const checkHash = createHash(signData, config.vnp_HashSecret);
+        console.log('Calculated hash:', checkHash);
 
         if (secureHash !== checkHash) {
+            console.log('Hash mismatch');
             return res.status(400).send(`
                 <html>
                     <head>
@@ -140,107 +146,210 @@ router.get('/payment-result', async (req, res) => {
         const bankTranNo = vnp_Params.vnp_BankTranNo;
         const payDate = vnp_Params.vnp_PayDate;
 
-       
+        console.log('Payment details:', {
+            responseCode,
+            orderId,
+            amount,
+            bankCode,
+            bankTranNo,
+            payDate
+        });
 
         const dat_tour = await Booking.findOne({
             where: { dat_tour_id: orderId },
         });
-        console.log("asdasjdsdajdahsajdhaj");
-        console.log('ThanhToan:', dat_tour);
+
+        if (!dat_tour) {
+            return res.status(404).json({
+                message: "Đơn đặt tour không tồn tại"
+            });
+        }
+
+        // Tạo bản ghi thanh toán mới nếu chưa tồn tại
+        const thanhToan = await ThanhToan.findOne({
+            where: { txn_ref: orderId }
+        }) || await ThanhToan.create({
+            dat_tour_id: orderId,
+            txn_ref: orderId,
+            so_tien: parseInt(amount) / 100,
+            trang_thai: 'ChoXuLy',
+            thoi_gian_tao: new Date(),
+            phuong_thuc: 'VNPay'
+        });
 
         if (responseCode === '00') {
-            // dat_tour.trang_thai_don = 'DaHoanThanh';
-            dat_tour.trang_thai_thanh_toan = 'DaThanhToan';
-            await dat_tour.save();
+            // Cập nhật trạng thái thanh toán thành công
+            await thanhToan.update({
+                trang_thai: 'ThanhCong',
+                ngay_thanh_toan: new Date(),
+                bank_code: bankCode,
+                bank_tran_no: bankTranNo,
+                pay_date: payDate,
+                thoi_gian_cap_nhat: new Date()
+            });
+
+            // Return success response
             res.send(`
                 <html>
                     <head>
                         <meta charset="UTF-8">
                         <title>Kết quả thanh toán</title>
                         <style>
-                            body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
-                            .success { color: #2e7d32; }
-                            .info { margin: 10px 0; }
+                            body { 
+                                font-family: Arial, sans-serif; 
+                                text-align: center; 
+                                padding: 20px; 
+                                background-color: #f5f5f5;
+                            }
+                            .container {
+                                max-width: 400px;
+                                margin: 0 auto;
+                                background: white;
+                                padding: 30px;
+                                border-radius: 10px;
+                                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                            }
+                            .success { 
+                                color: #2e7d32; 
+                                font-size: 24px;
+                                margin-bottom: 20px;
+                            }
+                            .info { 
+                                margin: 10px 0; 
+                                text-align: left;
+                                padding: 10px;
+                                background: #f9f9f9;
+                                border-radius: 5px;
+                            }
+                            .info p {
+                                margin: 8px 0;
+                                font-size: 14px;
+                            }
+                            .btn {
+                                background: #2196F3;
+                                color: white;
+                                padding: 12px 24px;
+                                border: none;
+                                border-radius: 5px;
+                                font-size: 16px;
+                                cursor: pointer;
+                                margin-top: 20px;
+                            }
+                            .btn:hover {
+                                background: #1976D2;
+                            }
                         </style>
                     </head>
                     <body>
-                        <h1 class="success">Thanh toán thành công!</h1>
-                        <div class="info">
-                            <p>Mã đơn hàng: ${orderId}</p>
-                            <p>Số tiền: ${(amount/100).toLocaleString('vi-VN')} VND</p>
-                            <p>Ngân hàng: ${bankCode}</p>
-                            <p>Mã giao dịch: ${bankTranNo}</p>
-                            <p>Thời gian: ${payDate}</p>
+                        <div class="container">
+                            <h1 class="success">Thanh toán thành công!</h1>
+                            <div class="info">
+                                <p><strong>Mã đơn hàng:</strong> ${orderId}</p>
+                                <p><strong>Số tiền:</strong> ${(parseInt(amount)/100).toLocaleString('vi-VN')} VNĐ</p>
+                                <p><strong>Mã ngân hàng:</strong> ${bankCode}</p>
+                                <p><strong>Mã giao dịch:</strong> ${bankTranNo}</p>
+                                <p><strong>Thời gian:</strong> ${payDate}</p>
+                            </div>
+                            <button class="btn" onclick="window.location.href='myapp://close-webview'">
+                                Quay lại ứng dụng
+                            </button>
                         </div>
                         <script>
-                            try {
-                                window.flutter_inappwebview.callHandler('onPaymentSuccess', {
-                                    orderId: '${orderId}',
-                                    amount: '${amount}',
-                                    responseCode: '${responseCode}',
-                                    bankCode: '${bankCode}',
-                                    bankTranNo: '${bankTranNo}',
-                                    payDate: '${payDate}'
-                                });
-                            } catch (e) {
-                                console.error('Lỗi gọi Flutter handler:', e);
-                            }
+                            // Auto close sau 5 giây nếu user không click
+                            setTimeout(function() {
+                                window.location.href = 'myapp://close-webview';
+                            }, 5000);
                         </script>
                     </body>
                 </html>
             `);
         } else {
+            // Cập nhật trạng thái thanh toán thất bại
+            await thanhToan.update({
+                trang_thai: 'ThatBai',
+                thong_bao_loi: `VNPay error code: ${responseCode}`,
+                thoi_gian_cap_nhat: new Date()
+            });
+
             res.send(`
                 <html>
                     <head>
                         <meta charset="UTF-8">
                         <title>Kết quả thanh toán</title>
                         <style>
-                            body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
-                            .error { color: #d32f2f; }
-                            .info { margin: 10px 0; }
+                            body { 
+                                font-family: Arial, sans-serif; 
+                                text-align: center; 
+                                padding: 20px; 
+                                background-color: #f5f5f5;
+                            }
+                            .container {
+                                max-width: 400px;
+                                margin: 0 auto;
+                                background: white;
+                                padding: 30px;
+                                border-radius: 10px;
+                                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                            }
+                            .error { 
+                                color: #d32f2f; 
+                                font-size: 24px;
+                                margin-bottom: 20px;
+                            }
+                            .info { 
+                                margin: 10px 0; 
+                                text-align: left;
+                                padding: 10px;
+                                background: #f9f9f9;
+                                border-radius: 5px;
+                            }
+                            .info p {
+                                margin: 8px 0;
+                                font-size: 14px;
+                            }
+                            .btn {
+                                background: #2196F3;
+                                color: white;
+                                padding: 12px 24px;
+                                border: none;
+                                border-radius: 5px;
+                                font-size: 16px;
+                                cursor: pointer;
+                                margin-top: 20px;
+                            }
+                            .btn:hover {
+                                background: #1976D2;
+                            }
                         </style>
                     </head>
                     <body>
-                        <h1 class="error">Thanh toán thất bại!</h1>
-                        <div class="info">
-                            <p>Mã lỗi: ${responseCode}</p>
-                            <p>Mã đơn hàng: ${orderId}</p>
-                            <p>Số tiền: ${(amount/100).toLocaleString('vi-VN')} VND</p>
+                        <div class="container">
+                            <h1 class="error">Thanh toán thất bại!</h1>
+                            <div class="info">
+                                <p><strong>Mã lỗi:</strong> ${responseCode}</p>
+                                <p><strong>Mã đơn hàng:</strong> ${orderId}</p>
+                                <p><strong>Số tiền:</strong> ${(parseInt(amount)/100).toLocaleString('vi-VN')} VNĐ</p>
+                            </div>
+                            <button class="btn" onclick="window.location.href='myapp://close-webview'">
+                                Quay lại ứng dụng
+                            </button>
                         </div>
                         <script>
-                            try {
-                                window.flutter_inappwebview.callHandler('onPaymentError', {
-                                    orderId: '${orderId}',
-                                    amount: '${amount}',
-                                    responseCode: '${responseCode}'
-                                });
-                            } catch (e) {
-                                console.error('Lỗi gọi Flutter handler:', e);
-                            }
+                            // Auto close sau 5 giây nếu user không click
+                            setTimeout(function() {
+                                window.location.href = 'myapp://close-webview';
+                            }, 5000);
                         </script>
                     </body>
                 </html>
             `);
         }
     } catch (error) {
-        console.error('Lỗi xử lý kết quả thanh toán:', error);
-        res.status(500).send(`
-            <html>
-                <head>
-                    <meta charset="UTF-8">
-                    <title>Kết quả thanh toán</title>
-                    <style>
-                        body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
-                        .error { color: #d32f2f; }
-                    </style>
-                </head>
-                <body>
-                    <h1 class="error">Lỗi hệ thống</h1>
-                    <p>${error.message}</p>
-                </body>
-            </html>
-        `);
+        console.error('Payment result error:', error);
+        res.status(500).json({
+            message: "Có lỗi xảy ra khi xử lý kết quả thanh toán",
+            error: error.message
+        });
     }
 });
 

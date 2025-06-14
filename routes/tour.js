@@ -13,17 +13,25 @@ const {
   getHotelsByTourId,
   getInclusionsByTourId,
   getExclusionsByTourId,
-  getItineraryByTourId
+  getItineraryByTourId,
+  getAllExclusions,
+  getAllDestinations
 } = require('../controllers/TourControllers');
 
 // Lấy danh sách tour
 router.get('/', getAllTours);
 
-// Lấy thông tin chi tiết tour
-router.get('/:id', getTourById);
+// Lấy danh sách địa điểm
+router.get('/destinations', getAllDestinations);
+
+// Lấy danh sách dịch vụ không bao gồm
+router.get('/exclusions', getAllExclusions);
 
 // Lấy media của tour
 router.get('/media/tour/:id', getMediaByTourId);
+
+// Lấy thông tin chi tiết tour
+router.get('/:id', getTourById);
 
 // Lấy danh sách ngày khởi hành của tour
 router.get('/:id/departures', getDeparturesByTourId);
@@ -45,6 +53,9 @@ router.get('/:id/itinerary', getItineraryByTourId);
 
 // Tạo tour mới
 router.post('/', createTour);
+
+// Admin cập nhật thông tin tour
+router.post('/admin/update/:id', updateTour);
 
 // Cập nhật tour
 router.put('/:id', updateTour);

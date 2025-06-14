@@ -6,6 +6,8 @@ const dotenv = require('dotenv');
 const path = require('path');
 const fs = require('fs');
 const { connectDB } = require('./config/db');
+const admin = require('firebase-admin');
+require('./models/associations'); // Import associations
 
 // Routes
 const vnpayRoutes = require('./routes/vnpay');
@@ -17,7 +19,10 @@ const hotelRoutes = require('./routes/hotelRoutes');
 const inclusionRoutes = require('./routes/inclusionRoutes');
 const datTourRoutes = require('./routes/datTourRoutes');
 const bookingRoutes = require('./routes/booking');
-const tourRoutes = require('./routes/tour');
+const phanCongTourRoutes = require('./routes/phanCongTourRoutes');
+const chatRoutes = require('./routes/chat');
+const diemDanhRoutes = require('./routes/diemDanhRoutes');
+const thongBaoRoutes = require('./routes/thongBaoRoutes');
 
 dotenv.config();
 
@@ -33,7 +38,29 @@ const corsOptions = {
 };
 app.use(cors(corsOptions));
 
+// Khởi tạo Firebase Admin SDK
+try {
+    const serviceAccount = {
+        type: process.env.FIREBASE_TYPE,
+        project_id: process.env.FIREBASE_PROJECT_ID,
+        private_key_id: process.env.FIREBASE_PRIVATE_KEY_ID,
+        private_key: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+        client_email: process.env.FIREBASE_CLIENT_EMAIL,
+        client_id: process.env.FIREBASE_CLIENT_ID,
+        auth_uri: process.env.FIREBASE_AUTH_URI,
+        token_uri: process.env.FIREBASE_TOKEN_URI,
+        auth_provider_x509_cert_url: process.env.FIREBASE_AUTH_PROVIDER_X509_CERT_URL,
+        client_x509_cert_url: process.env.FIREBASE_CLIENT_X509_CERT_URL
+    };
 
+    admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount)
+    });
+    console.log('Firebase Admin SDK đã được khởi tạo thành công');
+} catch (error) {
+    console.warn('Không thể khởi tạo Firebase Admin SDK:', error.message);
+    console.warn('Tính năng thông báo đẩy sẽ không hoạt động');
+}
 
 // Middleware
 app.use(express.json());
@@ -43,7 +70,7 @@ app.use(bodyParser.json());
 // Serve static files
 const uploadsDir = path.join(__dirname, 'Uploads');
 if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(UploadsDir, { recursive: true });
+    fs.mkdirSync(uploadsDir, { recursive: true });
 }
 app.use('/uploads', express.static(uploadsDir));
 console.log('Uploads directory:', uploadsDir);
@@ -72,11 +99,17 @@ app.use('/api/hotels', hotelRoutes);
 app.use('/api/inclusions', inclusionRoutes);
 app.use('/api/booking', datTourRoutes);
 app.use('/api/bookings', bookingRoutes);
-app.use('/api/tours', tourRoutes);
+app.use('/api/phan-cong-tour', phanCongTourRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/diem-danh', diemDanhRoutes);
+app.use('/api/thong-bao', thongBaoRoutes);
 app.get('/api/media/tour/:id', TourController.getMediaByTourId);
 
 // Error handling middleware
-
+app.use((err, req, res, next) => {
+    console.error(err.stack);
+    res.status(500).send('Something broke!');
+});
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, '0.0.0.0', () => {

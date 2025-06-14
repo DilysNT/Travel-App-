@@ -45,10 +45,16 @@ const DatTour = sequelize.define('dattour', {
     comment: 'Tổng tiền'
   },
   trang_thai_don: {
-    type: DataTypes.ENUM('ChoXuLy', 'DaXacNhan', 'DaHuy', 'DaHoanThanh', 'DangChuanBiTour'),
+    type: DataTypes.ENUM('ChoXuLy', 'DaXacNhan', 'DaHuy', 'DaHoanThanh'),
     allowNull: false,
     defaultValue: 'ChoXuLy',
     comment: 'Trạng thái đơn'
+  },
+  trang_thai_thanh_toan: {
+    type: DataTypes.ENUM('DaThanhToan', 'ChuaThanhToan', 'DaHoanTien'),
+    allowNull: false,
+    defaultValue: 'ChuaThanhToan',
+    comment: 'Trạng thái thanh toán'
   },
   thoi_gian_tao: {
     type: DataTypes.DATE,
@@ -65,37 +71,6 @@ const DatTour = sequelize.define('dattour', {
     type: DataTypes.INTEGER,
     allowNull: true,
     comment: 'ID người cập nhật'
-  },
-  so_tien_thanh_toan: {
-    type: DataTypes.DECIMAL(10, 2),
-    allowNull: true,
-    comment: 'Số tiền thanh toán'
-  },
-  ngay_thanh_toan: {
-    type: DataTypes.DATE,
-    allowNull: true,
-    comment: 'Ngày thanh toán'
-  },
-  phuong_thuc: {
-    type: DataTypes.ENUM('MoMo', 'ZaloPay', 'ChuyenKhoan'),
-    allowNull: true,
-    comment: 'Phương thức thanh toán'
-  },
-  trang_thai_thanh_toan: {
-    type: DataTypes.ENUM('ThanhCong', 'ThatBai', 'ChoXuLy', 'HoanTien'),
-    allowNull: true,
-    defaultValue: 'ChoXuLy',
-    comment: 'Trạng thái thanh toán'
-  },
-  thong_bao_loi: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-    comment: 'Thông báo lỗi'
-  },
-  ly_do_tu_choi: {
-    type: DataTypes.TEXT,
-    allowNull: true,
-    comment: 'Lý do từ chối'
   }
 }, {
   tableName: 'dattour',
