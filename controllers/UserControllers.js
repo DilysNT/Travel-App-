@@ -213,10 +213,42 @@ const createUser = async (req, res) => {
   }
 };
 
+// Cập nhật FCM token
+// const updateFCMToken = async (req, res) => {
+//   try {
+//     const { fcm_token } = req.body;
+//     const nguoi_dung_id = req.user.nguoi_dung_id;
+
+//     if (!fcm_token) {
+//       return res.status(400).json({ message: 'FCM token là bắt buộc' });
+//     }
+
+//     // Cập nhật FCM token cho user
+//     await User.update(
+//       { fcm_token },
+//       { where: { nguoi_dung_id } }
+//     );
+
+//     res.status(200).json({
+//       message: 'Cập nhật FCM token thành công'
+//     });
+//   } catch (error) {
+//     console.error('Lỗi khi cập nhật FCM token:', error);
+//     res.status(500).json({ message: 'Lỗi server khi cập nhật FCM token' });
+//   }
+// };
+
+// Mock function để tránh lỗi
+const updateFCMToken = async (req, res) => {
+  console.log('FCM disabled - Mock updateFCMToken in UserControllers');
+  res.json({ message: 'FCM functionality disabled' });
+};
+
 module.exports = {
   login,
   getUserByUsername,
   getAllUsers,
   updateUser,
-  createUser
+  createUser,
+  updateFCMToken
 };

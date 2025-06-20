@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Generation Time: Jun 12, 2025 at 08:56 AM
+-- Generation Time: Jun 18, 2025 at 07:02 AM
 -- Server version: 8.3.0
 -- PHP Version: 8.2.18
 
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS `dattour` (
   KEY `nguoi_cap_nhat` (`nguoi_cap_nhat`),
   KEY `idx_dattour_nguoi_dung_id` (`nguoi_dung_id`),
   KEY `idx_dattour_tour_id` (`tour_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=168 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin đơn đặt tour';
+) ENGINE=InnoDB AUTO_INCREMENT=169 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Bảng lưu thông tin đơn đặt tour';
 
 --
 -- Dumping data for table `dattour`
@@ -218,7 +218,7 @@ INSERT INTO `dattour` (`dat_tour_id`, `nguoi_dung_id`, `tour_id`, `ngay_dat`, `n
 (163, 5, 1, '2025-05-31 04:18:45', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'DaThanhToan', '2025-05-31 04:18:45', '2025-05-31 04:19:23', NULL),
 (164, 5, 1, '2025-06-02 00:42:02', '2025-05-01 01:00:00', 1, 0, 3000000.00, 'ChoXuLy', 'DaThanhToan', '2025-06-02 00:42:02', '2025-06-02 00:43:16', NULL),
 (165, 5, 1, '2025-06-05 04:51:12', '2025-06-26 01:00:00', 1, 1, 4500000.00, 'ChoXuLy', 'DaThanhToan', '2025-06-05 04:51:12', '2025-06-05 04:51:54', NULL),
-(167, 5, 1, '2025-06-12 08:53:48', '2025-06-14 01:00:00', 2, 1, 7500000.00, 'DaXacNhan', 'DaThanhToan', '2025-06-12 08:53:48', '2025-06-12 08:55:32', NULL);
+(167, 5, 1, '2025-06-12 08:53:48', '2025-06-20 08:00:00', 2, 1, 7500000.00, 'DaXacNhan', 'DaThanhToan', '2025-06-12 08:53:48', '2025-06-18 07:01:14', NULL);
 
 --
 -- Constraints for dumped tables

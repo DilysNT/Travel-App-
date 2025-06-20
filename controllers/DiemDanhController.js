@@ -9,6 +9,8 @@ const {
   ThongBao
 } = require('../models');
 const { Op } = require('sequelize');
+const axios = require('axios');
+// const { sendFCMNotification } = require('../utils/fcm');
 
 // Điểm danh người tham gia
 const diemDanhNguoiThamGia = async (req, res) => {
@@ -264,6 +266,7 @@ const createDiemDanhRequest = async (req, res) => {
     const transaction = await sequelize.transaction();
     try {
         const { dat_tour_id } = req.params;
+        const { ngay_diem_danh, gio_diem_danh, dia_diem, ghi_chu, send_fcm_notification } = req.body;
         const huong_dan_vien_id = req.user.nguoi_dung_id;
 
         // Kiểm tra đơn đặt tour
@@ -316,6 +319,40 @@ const createDiemDanhRequest = async (req, res) => {
         await diemDanh.update({
             thong_bao_id: thongBao.thong_bao_id
         }, { transaction });
+
+        // Gửi thông báo FCM nếu được yêu cầu
+        if (send_fcm_notification) {
+            try {
+                // Lấy userName
+                const userName = datTour.NguoiDung.ho_ten || '';
+                // Lấy tourId
+                const tourId = datTour.Tour.tour_id;
+                // Gửi FCM
+                const tokensResponse = await axios.get(`http://localhost:5000/api/fcm/tokens/${datTour.nguoi_dung_id}`);
+                const fcmTokens = tokensResponse.data.tokens || [];
+                if (fcmTokens.length > 0) {
+                    await axios.post('http://localhost:5000/api/send-notification', {
+                        registration_ids: fcmTokens,
+                        notification: {
+                            title: 'Yêu cầu điểm danh',
+                            body: `Bạn có yêu cầu điểm danh mới cho tour ${datTour.Tour.ten_tour}. Vui lòng xác nhận.`
+                        },
+                        data: {
+                            type: 'CHECK_IN_REQUEST',
+                            dat_tour_id: dat_tour_id.toString(),
+                            tour_id: tourId.toString(),
+                            diem_danh_id: diemDanh.diem_danh_id.toString(),
+                            user_name: userName
+                        }
+                    });
+                } else {
+                    console.log(`No FCM tokens for userId=${datTour.nguoi_dung_id}`);
+                }
+            } catch (fcmError) {
+                console.error('Lỗi khi gửi thông báo FCM:', fcmError);
+                // Không rollback transaction vì thông báo FCM không phải là phần quan trọng
+            }
+        }
 
         await transaction.commit();
 
@@ -510,12 +547,10 @@ const nguoiDungXacNhanDiemDanh = async (req, res) => {
 // Lấy trạng thái điểm danh của người dùng
 const getDiemDanhStatus = async (req, res) => {
     try {
-        const nguoi_dung_id = req.user.nguoi_dung_id;
-        const { dat_tour_id } = req.params;
+        const { nguoi_dung_id } = req.params;
 
         const diemDanh = await DiemDanh.findOne({
             where: {
-                dat_tour_id,
                 nguoi_dung_id
             },
             include: [

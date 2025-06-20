@@ -1,26 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const mysql = require('mysql2/promise');
-const admin = require('firebase-admin');
+// const admin = require('firebase-admin');
 const jwt = require('jsonwebtoken');
-
-// Middleware xác thực JWT
-const authenticateToken = (req, res, next) => {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-
-    if (!token) {
-        return res.status(401).json({ error: 'Token không tồn tại' });
-    }
-
-    jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-        if (err) {
-            return res.status(403).json({ error: 'Token không hợp lệ' });
-        }
-        req.user = user;
-        next();
-    });
-};
+const { authenticateToken } = require('../middleware/auth');
+const { User, DatTour, Tour } = require('../models');
+const { Op } = require('sequelize');
 
 // Kết nối MySQL
 const db = mysql.createPool({
@@ -188,24 +173,7 @@ router.post('/groups/:group_id/messages', authenticateToken, async (req, res) =>
 
         // Gửi thông báo đẩy nếu là thông báo
         if (is_notification) {
-            const [members] = await db.query(`
-                SELECT n.fcm_token
-                FROM dattour d
-                JOIN nguoidung n ON d.nguoi_dung_id = n.nguoi_dung_id
-                WHERE d.tour_id = (SELECT tour_id FROM chat_groups WHERE group_id = ?)
-            `, [group_id]);
-
-            const message = {
-                notification: {
-                    title: 'Thông báo từ hướng dẫn viên',
-                    body: content
-                },
-                tokens: members.map(m => m.fcm_token).filter(token => token)
-            };
-
-            if (message.tokens.length > 0) {
-                await admin.messaging().sendMulticast(message);
-            }
+            // const tokens = members.map(m => m.fcm_token).filter(token => token);
         }
 
         // Lấy thông tin tin nhắn vừa gửi

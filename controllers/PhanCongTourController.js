@@ -345,30 +345,55 @@ const getPhanCongByStatus = async (req, res) => {
     const sap_toi = [];
     const da_huong_dan = [];
 
+    console.log('Current date:', currentDate);
+    console.log('Current date ISO:', currentDate.toISOString());
+
     phanCongList.forEach(phanCong => {
       const ngayKhoiHanh = new Date(phanCong.ngay_khoi_hanh.ngay_khoi_hanh);
-      const twoDaysBefore = new Date(ngayKhoiHanh);
+      
+      // Chuyển về ngày tháng để so sánh (bỏ qua giờ phút giây)
+      const ngayKhoiHanhDate = new Date(ngayKhoiHanh.getFullYear(), ngayKhoiHanh.getMonth(), ngayKhoiHanh.getDate());
+      const currentDateOnly = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+      
+      const twoDaysBefore = new Date(ngayKhoiHanhDate);
       twoDaysBefore.setDate(twoDaysBefore.getDate() - 2);
+      
+      // Thêm 7 ngày sau ngày khởi hành để xác định tour đã hoàn thành
+      const sevenDaysAfter = new Date(ngayKhoiHanhDate);
+      sevenDaysAfter.setDate(sevenDaysAfter.getDate() + 7);
+
+      console.log(`\nTour ${phanCong.tour.ten_tour} (ID: ${phanCong.tour_id}):`);
+      console.log('  Ngày khởi hành (original):', ngayKhoiHanh.toISOString());
+      console.log('  Ngày khởi hành (date only):', ngayKhoiHanhDate.toISOString());
+      console.log('  Current date (date only):', currentDateOnly.toISOString());
+      console.log('  2 ngày trước:', twoDaysBefore.toISOString());
+      console.log('  7 ngày sau:', sevenDaysAfter.toISOString());
+      console.log('  Trạng thái:', phanCong.trang_thai);
+      console.log('  Current >= twoDaysBefore:', currentDateOnly >= twoDaysBefore);
+      console.log('  Current <= sevenDaysAfter:', currentDateOnly <= sevenDaysAfter);
 
       // Nếu tour đã hoàn thành
       if (phanCong.trang_thai === 'HoanThanh') {
+        console.log('  -> Phân loại: Đã hướng dẫn (trạng thái HoanThanh)');
         da_huong_dan.push(phanCong);
       }
-      // Tour đang diễn ra (từ 2 ngày trước đến ngày khởi hành)
-      else if (currentDate >= twoDaysBefore && currentDate <= ngayKhoiHanh) {
+      // Tour đang diễn ra (từ 2 ngày trước đến 7 ngày sau ngày khởi hành)
+      else if (currentDateOnly >= twoDaysBefore && currentDateOnly <= sevenDaysAfter) {
+        console.log('  -> Phân loại: Đang diễn ra');
         dang_dien_ra.push(phanCong);
       }
-      // Tour sắp tới (sau ngày khởi hành)
-      else if (currentDate < twoDaysBefore) {
+      // Tour sắp tới (trước 2 ngày khởi hành)
+      else if (currentDateOnly < twoDaysBefore) {
+        console.log('  -> Phân loại: Sắp tới');
         sap_toi.push(phanCong);
       }
-      // Tour đã hướng dẫn (sau ngày khởi hành 4 ngày)
+      // Tour đã hướng dẫn (sau 7 ngày kể từ ngày khởi hành)
+      else if (currentDateOnly > sevenDaysAfter) {
+        console.log('  -> Phân loại: Đã hướng dẫn (sau 7 ngày)');
+        da_huong_dan.push(phanCong);
+      }
       else {
-        const fourDaysAfter = new Date(ngayKhoiHanh);
-        fourDaysAfter.setDate(fourDaysAfter.getDate() + 4);
-        if (currentDate >= fourDaysAfter) {
-          da_huong_dan.push(phanCong);
-        }
+        console.log('  -> Phân loại: Không xác định được');
       }
     });
 
@@ -457,7 +482,7 @@ const getTourParticipants = async (req, res) => {
           {
             model: User,
             as: 'nguoi_dat_tour',
-            attributes: ['ho_ten', 'email', 'so_dien_thoai']
+            attributes: ['nguoi_dung_id', 'ho_ten', 'email', 'so_dien_thoai']
           }
         ],
         attributes: [
@@ -493,6 +518,7 @@ const getTourParticipants = async (req, res) => {
           so_luong_tre_em: participant.so_luong_tre_em,
           tong_tien: participant.tong_tien,
           user: {
+            nguoi_dung_id: participant.nguoi_dat_tour.nguoi_dung_id,
             ho_ten: participant.nguoi_dat_tour.ho_ten,
             email: participant.nguoi_dat_tour.email,
             so_dien_thoai: participant.nguoi_dat_tour.so_dien_thoai
@@ -539,7 +565,7 @@ const getTourParticipants = async (req, res) => {
           {
             model: User,
             as: 'nguoi_dat_tour',
-            attributes: ['ho_ten', 'email', 'so_dien_thoai']
+            attributes: ['nguoi_dung_id', 'ho_ten', 'email', 'so_dien_thoai']
           }
         ],
         attributes: [
@@ -575,6 +601,7 @@ const getTourParticipants = async (req, res) => {
           so_luong_tre_em: participant.so_luong_tre_em,
           tong_tien: participant.tong_tien,
           user: {
+            nguoi_dung_id: participant.nguoi_dat_tour.nguoi_dung_id,
             ho_ten: participant.nguoi_dat_tour.ho_ten,
             email: participant.nguoi_dat_tour.email,
             so_dien_thoai: participant.nguoi_dat_tour.so_dien_thoai

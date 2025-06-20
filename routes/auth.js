@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const admin = require('firebase-admin');
+// const admin = require('firebase-admin');
 const User = require('../models/User');
 const router = express.Router();
 const {
@@ -14,12 +14,9 @@ const {
 const { authenticateToken } = require('../middleware/authMiddleware');
 
 // Initialize Firebase Admin
-const serviceAccount = require('../serviceAccount.json');
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
-}
+// admin.initializeApp({
+//   credential: admin.credential.applicationDefault()
+// });
 
 // Input validation middleware
 const validateRegister = (req, res, next) => {
@@ -38,73 +35,75 @@ const validateRegister = (req, res, next) => {
 
 // Google Sign-In/Registration
 router.post('/google', async (req, res) => {
-  console.log('Google Sign-In/Registration');
-  try {
-    const { id_token, is_register, ten_dang_nhap, ho_ten, so_dien_thoai } = req.body;
-    if (!id_token) {
-      return res.status(400).json({ message: 'ID token is required' });
-    }
-    console.log('id_token', id_token);
-    // Verify Google IDc token
-    const decodedToken = await admin.auth().verifyIdToken(id_token);
-    const { email, name } = decodedToken;
+  console.log('Google Sign-In/Registration - DISABLED');
+  res.status(503).json({ message: 'Google authentication is currently disabled' });
+  
+  // try {
+  //   const { id_token, is_register, ten_dang_nhap, ho_ten, so_dien_thoai } = req.body;
+  //   if (!id_token) {
+  //     return res.status(400).json({ message: 'ID token is required' });
+  //   }
+  //   console.log('id_token', id_token);
+  //   // Verify Google IDc token
+  //   // const decodedToken = await admin.auth().verifyIdToken(id_token);
+  //   const { email, name } = decodedToken;
 
-    let user;
-    if (is_register) {
-      // Registration flow
-      if (!ten_dang_nhap || !ho_ten || !so_dien_thoai) {
-        return res.status(400).json({ message: 'Missing required fields for registration' });
-      }
-      user = await User.findOne({ where: { email } });
-      if (user) {
-        return res.status(400).json({ message: 'Email already exists' });
-      }
-      const existingUsername = await User.findOne({ where: { ten_dang_nhap } });
-      if (existingUsername) {
-        return res.status(400).json({ message: 'Username already exists' });
-      }
-      if (!/^\d{10}$/.test(so_dien_thoai)) {
-        return res.status(400).json({ message: 'Phone number must be 10 digits' });
-      }
-      user = await User.create({
-        ten_dang_nhap,
-        ho_ten,
-        email,
-        so_dien_thoai,
-        mat_khau: null, // Allow null for Google users
-        vai_tro: 'KhachHang',
-        trang_thai: 'BinhThuong',
-      });
-    } else {
-      // Login flow
-      user = await User.findOne({ where: { email } });
-      if (!user) {
-        return res.status(400).json({ message: 'User not found. Please register first.' });
-      }
-    }
+  //   let user;
+  //   if (is_register) {
+  //     // Registration flow
+  //     if (!ten_dang_nhap || !ho_ten || !so_dien_thoai) {
+  //       return res.status(400).json({ message: 'Missing required fields for registration' });
+  //     }
+  //     user = await User.findOne({ where: { email } });
+  //     if (user) {
+  //       return res.status(400).json({ message: 'Email already exists' });
+  //     }
+  //     const existingUsername = await User.findOne({ where: { ten_dang_nhap } });
+  //     if (existingUsername) {
+  //       return res.status(400).json({ message: 'Username already exists' });
+  //     }
+  //     if (!/^\d{10}$/.test(so_dien_thoai)) {
+  //       return res.status(400).json({ message: 'Phone number must be 10 digits' });
+  //     }
+  //     user = await User.create({
+  //       ten_dang_nhap,
+  //       ho_ten,
+  //       email,
+  //       so_dien_thoai,
+  //       mat_khau: null, // Allow null for Google users
+  //       vai_tro: 'KhachHang',
+  //       trang_thai: 'BinhThuong',
+  //     });
+  //   } else {
+  //     // Login flow
+  //     user = await User.findOne({ where: { email } });
+  //     if (!user) {
+  //       return res.status(400).json({ message: 'User not found. Please register first.' });
+  //     }
+  //   }
 
-    // Generate JWT
-    const token = jwt.sign(
-      { id: user.nguoi_dung_id, ten_dang_nhap: user.ten_dang_nhap, vai_tro: user.vai_tro },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' }
-    );
+  //   // Generate JWT
+  //   const token = jwt.sign(
+  //     { id: user.nguoi_dung_id, ten_dang_nhap: user.ten_dang_nhap, vai_tro: user.vai_tro },
+  //     process.env.JWT_SECRET,
+  //     { expiresIn: '1h' }
+  //   );
 
-    res.status(is_register ? 201 : 200).json({
-      token,
-      user: {
-        id: user.nguoi_dung_id,
-        ten_dang_nhap: user.ten_dang_nhap,
-        ho_ten: user.ho_ten,
-        email: user.email,
-        so_dien_thoai: user.so_dien_thoai || '',
-        vai_tro: user.vai_tro,
-      },
-    });
-  } catch (error) {
-    console.error('Google Sign-In error:', error);
-    res.status(500).json({ message: 'Google Sign-In failed' });
-  }
+  //   res.status(is_register ? 201 : 200).json({
+  //     token,
+  //     user: {
+  //       id: user.nguoi_dung_id,
+  //       ten_dang_nhap: user.ten_dang_nhap,
+  //       ho_ten: user.ho_ten,
+  //       email: user.email,
+  //       so_dien_thoai: user.so_dien_thoai || '',
+  //       vai_tro: user.vai_tro,
+  //     },
+  //   });
+  // } catch (error) {
+  //   console.error('Google Sign-In error:', error);
+  //   res.status(500).json({ message: 'Google Sign-In failed' });
+  // }
 });
 
 // Standard Registration

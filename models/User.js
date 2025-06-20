@@ -47,6 +47,11 @@ const User = sequelize.define('User', {
     defaultValue: 'BinhThuong',
     comment: 'Trạng thái: Bình thường, Bị khóa',
   },
+  fcm_token: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+    comment: 'Firebase Cloud Messaging token',
+  },
   thoi_gian_tao: {
     type: DataTypes.DATE,
     allowNull: false,

@@ -10,6 +10,15 @@ const getThongBao = async (req, res) => {
 
         const { count, rows: thongBao } = await ThongBao.findAndCountAll({
             where: { nguoi_dung_id },
+            attributes: [
+                'thong_bao_id',
+                'nguoi_dung_id',
+                'tieu_de',
+                'noi_dung',
+                'loai_thong_bao',
+                'trang_thai',
+                'thoi_gian_tao',
+            ],
             order: [['thoi_gian_tao', 'DESC']],
             limit: parseInt(limit),
             offset: parseInt(offset)
@@ -63,4 +72,4 @@ const markAsRead = async (req, res) => {
 module.exports = {
     getThongBao,
     markAsRead
-}; 
+};

@@ -33,6 +33,6 @@ router.get('/tour/:tour_id', authenticateToken, isHuongDanVien, getDiemDanhByTou
 router.put('/confirm/:diem_danh_id', authenticateToken, confirmDiemDanh); // Người dùng xác nhận điểm danh
 router.put('/xac-nhan/:diem_danh_id', authenticateToken, nguoiDungXacNhanDiemDanh);
 router.get('/lich-su/:nguoi_dung_id', authenticateToken, checkDiemDanhPermission, getLichSuDiemDanh); // Xem lịch sử điểm danh
-router.get('/status/:dat_tour_id', authenticateToken, getDiemDanhStatus); // Xem trạng thái điểm danh
+router.get('/status/:nguoi_dung_id', authenticateToken, getDiemDanhStatus); // Xem trạng thái điểm danh
 
 module.exports = router; 
