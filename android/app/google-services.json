@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "705675029396",
+    "project_id": "doan-fcf3d",
+    "storage_bucket": "doan-fcf3d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:705675029396:android:3893cc2dfc7f9530423d81",
+        "android_client_info": {
+          "package_name": "com.example.do_an"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC7umPOiw--YzC-LCko_aELIXkMzSFPAv0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
