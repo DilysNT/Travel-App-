@@ -23,7 +23,8 @@ const phanCongTourRoutes = require('./routes/phanCongTourRoutes');
 const chatRoutes = require('./routes/chat');
 const diemDanhRoutes = require('./routes/diemDanhRoutes');
 const thongBaoRoutes = require('./routes/thongBaoRoutes');
-// const fcmRoutes = require('./routes/fcmRoutes');
+const fcmRoutes = require('./routes/fcmRoutes');
+const danhGiaHuongDanVienRoutes = require('./routes/danhGiaHuongDanVienRoutes');
 
 dotenv.config();
 
@@ -31,7 +32,15 @@ const app = express();
 
 // CORS configuration
 const corsOptions = {
-    origin: ['http://localhost:5000', 'http://10.0.2.2:5000', 'http://localhost:5173', 'http://10.0.2.2:8080', 'http://localhost:8080'],
+    origin: [
+        'http://localhost:5000',
+        'http://10.0.2.2:5000',
+        'http://localhost:5173',
+        'http://10.0.2.2:8080',
+        'http://localhost:8080',
+        'http://172.20.14.92:5000',
+        'http://192.168.2.15:5000'
+    ],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
@@ -69,7 +78,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(bodyParser.json()); 
 
 // Serve static files
-const uploadsDir = path.join(__dirname, 'Uploads');
+const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -104,7 +113,8 @@ app.use('/api/phan-cong-tour', phanCongTourRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/diem-danh', diemDanhRoutes);
 app.use('/api/thong-bao', thongBaoRoutes);
-// app.use('/api/fcm', fcmRoutes);
+app.use('/api/fcm', fcmRoutes);
+app.use('/api/danh-gia-huong-dan-vien', danhGiaHuongDanVienRoutes);
 app.get('/api/media/tour/:id', TourController.getMediaByTourId);
 
 // Error handling middleware

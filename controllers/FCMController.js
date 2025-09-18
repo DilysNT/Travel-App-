@@ -28,61 +28,31 @@ const updateFCMToken = async (req, res) => {
 };
 
 // // Test gửi FCM notification
-// const testFCMNotification = async (req, res) => {
-//   try {
-//     const userId = req.user.nguoi_dung_id;
-//     const user = await User.findByPk(userId);
-
-//     // Kiểm tra user có FCM token không
-//     if (!user || !user.fcm_token) {
-//       return res.status(400).json({
-//         message: 'Không tìm thấy FCM token của người dùng',
-//         success: false
-//       });
-//     }
-
-//     // Gửi thông báo test
-//     await sendFCMNotification(
-//       userId,
-//       'Test FCM Notification',
-//       'Đây là thông báo test từ server',
-//       { type: 'test', timestamp: Date.now() }
-//     );
-
-//     res.json({
-//       message: 'Gửi thông báo test thành công',
-//       success: true,
-//       fcm_token: user.fcm_token
-//     });
-//   } catch (error) {
-//     console.error('Lỗi khi gửi thông báo test:', error);
-//     res.status(500).json({
-//       message: 'Lỗi server khi gửi thông báo test',
-//       success: false
-//     });
-//   }
-// };
-const sendFCMNotification = async (userId, title, body, data) => {
+const testFCMNotification = async (req, res) => {
+  console.log(req.body);
   try {
+    const userId = req.user.nguoi_dung_id;
     const user = await User.findByPk(userId);
+
     if (!user || !user.fcm_token) {
-      console.log(`No FCM token for userId=${userId}`);
-      return;
+      return res.status(400).json({
+        message: 'Không tìm thấy FCM token của người dùng',
+        success: false
+      });
     }
 
-    const message = {
-      notification: {
-        title,
-        body
-      },
-      data,
-      token: user.fcm_token
-    };
-
-    await admin.messaging().send(message);
-    console.log(`FCM notification sent to userId=${userId}`);
+    console.log(`Test FCM for userId=${userId}, token=${user.fcm_token}`);
+    res.json({
+      message: 'Gửi thông báo test thành công',
+      success: true,
+      fcm_token: user.fcm_token
+    });
   } catch (error) {
-    console.error(`Error sending FCM notification to userId=${userId}:`, error);
+    console.error('Lỗi khi gửi thông báo test:', error);
+    res.status(500).json({
+      message: 'Lỗi server khi gửi thông báo test',
+      success: false
+    });
   }
 };
 
@@ -103,6 +73,5 @@ const getFcmTokens = async (req, res) => {
 module.exports = {
   updateFCMToken,
   testFCMNotification,
-  sendFCMNotification,
   getFcmTokens
 };

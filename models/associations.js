@@ -13,6 +13,7 @@ const Inclusion = require('./Inclusion');
 const TourInclusion = require('./TourInclusion');
 const DatTour = require('./DatTour');
 const PhanCongTour = require('./PhanCongTour');
+const DanhGiaHuongDanVien = require('./danh_gia_huong_dan_vien');
 
 // Define Tour associations
 Tour.hasMany(NgayKhoiHanh, {
@@ -73,6 +74,24 @@ NgayKhoiHanh.hasMany(PhanCongTour, {
   as: 'phanCongTours'
 });
 
+// DanhGiaHuongDanVien associations
+DanhGiaHuongDanVien.belongsTo(DatTour, {
+  foreignKey: 'dat_tour_id',
+  as: 'datTour'
+});
+DanhGiaHuongDanVien.belongsTo(Tour, {
+  foreignKey: 'tour_id',
+  as: 'tour'
+});
+DanhGiaHuongDanVien.belongsTo(User, {
+  foreignKey: 'huong_dan_vien_id',
+  as: 'huongDanVien'
+});
+DanhGiaHuongDanVien.belongsTo(User, {
+  foreignKey: 'nguoi_dung_id',
+  as: 'nguoiDanhGia'
+});
+
 // Export all models
 module.exports = {
   Tour,
@@ -89,5 +108,6 @@ module.exports = {
   Inclusion,
   TourInclusion,
   DatTour,
-  PhanCongTour
+  PhanCongTour,
+  DanhGiaHuongDanVien
 }; 

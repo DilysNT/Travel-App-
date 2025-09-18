@@ -9,8 +9,7 @@ const {
   ThongBao
 } = require('../models');
 const { Op } = require('sequelize');
-const axios = require('axios');
-// const { sendFCMNotification } = require('../utils/fcm');
+const { sendFCMNotification } = require('../utils/fcm');
 
 // Điểm danh người tham gia
 const diemDanhNguoiThamGia = async (req, res) => {
@@ -233,15 +232,16 @@ const getLichSuDiemDanh = async (req, res) => {
       include: [
         {
           model: DatTour,
-          as: 'datTour',
+          as: 'DatTour',
           include: [{
             model: Tour,
-            attributes: ['ten_tour', 'so_ngay']
+            as: 'Tour',
+            attributes: ['ten_tour']
           }]
         },
         {
           model: User,
-          as: 'huong_dan_vien',
+          as: 'HuongDanVien',
           attributes: ['ho_ten', 'so_dien_thoai']
         }
       ],
@@ -283,27 +283,17 @@ const createDiemDanhRequest = async (req, res) => {
             return res.status(404).json({ message: 'Không tìm thấy đơn đặt tour' });
         }
 
-        // Kiểm tra xem đã có yêu cầu điểm danh chưa
-        const existingDiemDanh = await DiemDanh.findOne({
-            where: {
-                dat_tour_id,
-                ngay_diem_danh: new Date().toISOString().split('T')[0]
-            },
-            transaction
-        });
-
-        if (existingDiemDanh) {
-            await transaction.rollback();
-            return res.status(400).json({ message: 'Đã tồn tại yêu cầu điểm danh cho ngày hôm nay' });
-        }
-
-        // Tạo bản ghi điểm danh mới
+        // Tạo bản ghi điểm danh mới, luôn cho phép tạo mới
         const diemDanh = await DiemDanh.create({
             dat_tour_id,
             nguoi_dung_id: datTour.nguoi_dung_id,
             huong_dan_vien_id,
-            ngay_diem_danh: new Date(),
-            trang_thai: 'ChuaDiemDanh'
+            ngay_diem_danh: ngay_diem_danh || new Date().toISOString().split('T')[0],
+            gio_diem_danh: gio_diem_danh || new Date().toISOString().split('T')[1]?.slice(0,5),
+            dia_diem,
+            ghi_chu,
+            trang_thai: 'ChuaDiemDanh',
+            last_request_time: new Date()
         }, { transaction });
 
         // Tạo thông báo cho người dùng
@@ -327,27 +317,19 @@ const createDiemDanhRequest = async (req, res) => {
                 const userName = datTour.NguoiDung.ho_ten || '';
                 // Lấy tourId
                 const tourId = datTour.Tour.tour_id;
-                // Gửi FCM
-                const tokensResponse = await axios.get(`http://localhost:5000/api/fcm/tokens/${datTour.nguoi_dung_id}`);
-                const fcmTokens = tokensResponse.data.tokens || [];
-                if (fcmTokens.length > 0) {
-                    await axios.post('http://localhost:5000/api/send-notification', {
-                        registration_ids: fcmTokens,
-                        notification: {
-                            title: 'Yêu cầu điểm danh',
-                            body: `Bạn có yêu cầu điểm danh mới cho tour ${datTour.Tour.ten_tour}. Vui lòng xác nhận.`
-                        },
-                        data: {
-                            type: 'CHECK_IN_REQUEST',
-                            dat_tour_id: dat_tour_id.toString(),
-                            tour_id: tourId.toString(),
-                            diem_danh_id: diemDanh.diem_danh_id.toString(),
-                            user_name: userName
-                        }
-                    });
-                } else {
-                    console.log(`No FCM tokens for userId=${datTour.nguoi_dung_id}`);
-                }
+                // Gửi FCM trực tiếp từ DB
+                await sendFCMNotification(
+                    datTour.nguoi_dung_id,
+                    'Yêu cầu điểm danh',
+                    `Bạn có yêu cầu điểm danh mới cho tour ${datTour.Tour.ten_tour}. Vui lòng xác nhận.`,
+                    {
+                        type: 'CHECK_IN_REQUEST',
+                        dat_tour_id: dat_tour_id.toString(),
+                        tour_id: tourId.toString(),
+                        diem_danh_id: diemDanh.diem_danh_id.toString(),
+                        user_name: userName
+                    }
+                );
             } catch (fcmError) {
                 console.error('Lỗi khi gửi thông báo FCM:', fcmError);
                 // Không rollback transaction vì thông báo FCM không phải là phần quan trọng
@@ -376,7 +358,13 @@ const confirmDiemDanh = async (req, res) => {
 
         const diemDanh = await DiemDanh.findByPk(diem_danh_id, {
             include: [
-                { model: DatTour, as: 'DatTour' },
+                {
+                    model: DatTour,
+                    as: 'DatTour',
+                    include: [
+                        { model: Tour, as: 'Tour' }
+                    ]
+                },
                 { model: User, as: 'HuongDanVien' }
             ]
         });
@@ -386,11 +374,11 @@ const confirmDiemDanh = async (req, res) => {
         }
 
         // Kiểm tra quyền xác nhận
-        if (diemDanh.nguoi_tham_gia_id !== req.user.nguoi_dung_id) {
+        if (String(diemDanh.nguoi_dung_id) !== String(req.user.nguoi_dung_id)) {
             return res.status(403).json({ message: 'Bạn không có quyền xác nhận điểm danh này' });
         }
 
-        // Cập nhật trạng thái điểm danh
+        // Cập nhật trạng thái điểm danh (cho phép xác nhận lại nhiều lần)
         await diemDanh.update({
             trang_thai: trang_thai,
             ngay_xac_nhan: new Date()
@@ -404,6 +392,19 @@ const confirmDiemDanh = async (req, res) => {
             loai_thong_bao: 'DiemDanh',
             trang_thai: 'ChuaDoc'
         });
+
+        // Gửi thông báo FCM cho hướng dẫn viên
+        await sendFCMNotification(
+            diemDanh.huong_dan_vien_id,
+            'Người dùng đã xác nhận điểm danh',
+            `Khách hàng đã xác nhận điểm danh cho tour ${diemDanh.DatTour.Tour.ten_tour}`,
+            {
+                type: 'CHECK_IN_CONFIRMED',
+                diem_danh_id: diemDanh.diem_danh_id.toString(),
+                dat_tour_id: diemDanh.dat_tour_id.toString(),
+                user_name: req.user.ho_ten || 'Người dùng'
+            }
+        );
 
         res.json({
             message: 'Đã xác nhận điểm danh thành công',
@@ -523,10 +524,23 @@ const nguoiDungXacNhanDiemDanh = async (req, res) => {
             thong_bao_id: thongBao.thong_bao_id
         }, { transaction });
 
+        // Gửi thông báo FCM cho hướng dẫn viên
+        await sendFCMNotification(
+            diemDanh.huong_dan_vien_id,
+            'Người dùng đã xác nhận điểm danh',
+            `Khách hàng đã xác nhận điểm danh cho tour ${diemDanh.DatTour.Tour.ten_tour} với trạng thái: ${trang_thai}`,
+            {
+                type: 'CHECK_IN_CONFIRMED',
+                diem_danh_id: diemDanh.diem_danh_id.toString(),
+                dat_tour_id: diemDanh.dat_tour_id.toString(),
+                user_name: req.user.ho_ten || 'Người dùng'
+            }
+        );
+
         await transaction.commit();
 
         res.json({
-            message: 'Xác nhận điểm danh thành công',
+            message: 'Xác nhận điểm danh thành công, đã gửi thông báo cho HDV',
             diemDanh: {
                 diem_danh_id: diemDanh.diem_danh_id,
                 dat_tour_id: diemDanh.dat_tour_id,

@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { authenticateToken } = require('../middleware/auth');
 const { User, DatTour, Tour } = require('../models');
 const { Op } = require('sequelize');
+const { sendFCMNotificationToMultipleUsers, sendFCMNotification, sendFCMNotificationWithToken } = require('../utils/fcm');
 
 // Kết nối MySQL
 const db = mysql.createPool({
@@ -56,14 +57,9 @@ router.get('/groups/:tour_id', authenticateToken, async (req, res) => {
         console.log('Guide tour check result:', guideTour);
         console.log('Guide tour query:', `SELECT DISTINCT p.huong_dan_vien_id FROM phan_cong_tour p WHERE p.tour_id = ${tour_id} AND p.huong_dan_vien_id = ${user_id}`);
 
-        if (!booking.length && !member.length && !guideTour.length && req.user.vai_tro !== 'HuongDanVien') {
-            console.log('Access denied. Conditions:', {
-                hasBooking: booking.length > 0,
-                isMember: member.length > 0,
-                isGuide: guideTour.length > 0,
-                isHuongDanVien: req.user.vai_tro === 'HuongDanVien'
-            });
-            return res.status(403).json({ error: 'Bạn chưa đặt tour nào để tham gia nhóm chat.' });
+        // Chỉ cần là thành viên nhóm chat là được phép truy cập
+        if (!member.length && !guideTour.length && req.user.vai_tro !== 'HuongDanVien') {
+            return res.status(403).json({ error: 'Bạn chưa là thành viên của nhóm chat này.' });
         }
 
         const [group] = await db.query('SELECT * FROM chat_groups WHERE tour_id = ?', [tour_id]);
@@ -90,6 +86,21 @@ router.get('/groups/:tour_id', authenticateToken, async (req, res) => {
                 await db.query(
                     'INSERT INTO chat_group_members (group_id, nguoi_dung_id) VALUES (?, ?)',
                     [newGroup.insertId, user_id]
+                );
+            }
+        }
+
+        // Đảm bảo HDV là thành viên nhóm chat nếu là HDV của tour
+        if (guideTour.length && group.length) {
+            // Kiểm tra nếu HDV chưa là thành viên thì thêm vào
+            const [isMember] = await db.query(
+                'SELECT * FROM chat_group_members WHERE group_id = ? AND nguoi_dung_id = ?',
+                [group[0].group_id, user_id]
+            );
+            if (!isMember.length) {
+                await db.query(
+                    'INSERT INTO chat_group_members (group_id, nguoi_dung_id) VALUES (?, ?)',
+                    [group[0].group_id, user_id]
                 );
             }
         }
@@ -155,7 +166,7 @@ router.get('/groups/:group_id/messages', authenticateToken, async (req, res) => 
 router.post('/groups/:group_id/messages', authenticateToken, async (req, res) => {
     try {
         const { group_id } = req.params;
-        const { content, is_notification } = req.body;
+        const { content, is_notification, fcm_tokens } = req.body;
         const sender_id = req.user.nguoi_dung_id;
 
         // Kiểm tra quyền gửi thông báo
@@ -171,9 +182,46 @@ router.post('/groups/:group_id/messages', authenticateToken, async (req, res) =>
             [group_id, sender_id, content, is_notification]
         );
 
-        // Gửi thông báo đẩy nếu là thông báo
-        if (is_notification) {
-            // const tokens = members.map(m => m.fcm_token).filter(token => token);
+        // Gửi FCM notification cho tất cả thành viên (trừ HDV) khi HDV gửi tin nhắn mới
+        const [senderInfo] = await db.query('SELECT ho_ten, vai_tro FROM nguoidung WHERE nguoi_dung_id = ?', [sender_id]);
+        if (senderInfo[0].vai_tro === 'HuongDanVien') {
+            if (fcm_tokens && fcm_tokens.length > 0) {
+                for (const token of fcm_tokens) {
+                    try {
+                        await sendFCMNotificationWithToken(
+                            token,
+                            'Tin nhắn mới',
+                            `Bạn có tin nhắn mới trong ${groupName}`,
+                            { group_id: String(group_id), type: 'chat_message' }
+                        );
+                        console.log('Gửi FCM thành công tới token:', token);
+                    } catch (err) {
+                        console.error('Lỗi gửi FCM tới token:', token, err);
+                    }
+                }
+            }
+        } else {
+            // Nếu là user gửi thì gửi FCM cho HDV
+            // Lấy HDV của tour này (giả sử chỉ có 1 HDV chính)
+            const [group] = await db.query('SELECT tour_id FROM chat_groups WHERE group_id = ?', [group_id]);
+            if (group.length) {
+                const tour_id = group[0].tour_id;
+                const [phanCong] = await db.query('SELECT huong_dan_vien_id FROM phan_cong_tour WHERE tour_id = ?', [tour_id]);
+                if (phanCong.length) {
+                    const huongDanVienId = phanCong[0].huong_dan_vien_id;
+                    if (huongDanVienId !== sender_id) { // Không gửi cho chính mình nếu là HDV
+                        // Lấy tên nhóm chat
+                        const [groupInfo] = await db.query('SELECT group_name FROM chat_groups WHERE group_id = ?', [group_id]);
+                        const groupName = groupInfo.length ? groupInfo[0].group_name : 'nhóm chat';
+                        await sendFCMNotification(
+                            huongDanVienId,
+                            'Tin nhắn mới',
+                            `Bạn có tin nhắn mới trong ${groupName}`,
+                            { group_id: String(group_id), type: 'chat_message' }
+                        );
+                    }
+                }
+            }
         }
 
         // Lấy thông tin tin nhắn vừa gửi

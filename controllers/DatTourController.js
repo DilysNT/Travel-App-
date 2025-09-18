@@ -256,6 +256,71 @@ const getUserDatTourById = async (req, res) => {
   }
 };
 
+// Lấy danh sách tour đã hoàn thành và đang diễn ra của người dùng
+const getUserToursByStatus = async (req, res) => {
+  try {
+    const userId = req.user.nguoi_dung_id;
+    // Tour đã hoàn thành
+    const toursHoanThanh = await DatTour.findAll({
+      where: {
+        nguoi_dung_id: userId,
+        trang_thai_don: 'DaHoanThanh'
+      },
+      include: [
+        {
+          model: Tour,
+          as: 'tour',
+          attributes: ['tour_id', 'ten_tour', 'ma_tour', 'gia']
+        }
+      ],
+      order: [['thoi_gian_tao', 'DESC']]
+    });
+    // Tour đang diễn ra (ví dụ: DaXacNhan)
+    const toursDangDienRa = await DatTour.findAll({
+      where: {
+        nguoi_dung_id: userId,
+        trang_thai_don: 'DaXacNhan'
+      },
+      include: [
+        {
+          model: Tour,
+          as: 'tour',
+          attributes: ['tour_id', 'ten_tour', 'ma_tour', 'gia']
+        }
+      ],
+      order: [['thoi_gian_tao', 'DESC']]
+    });
+    res.json({
+      message: 'Lấy danh sách tour đã hoàn thành và đang diễn ra thành công',
+      toursHoanThanh,
+      toursDangDienRa
+    });
+  } catch (error) {
+    console.error('Error getting user tours by status:', error);
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách tour', error: error.message });
+  }
+};
+
+// Lấy danh sách datTourId của tour đang diễn ra cho người dùng
+const getUserOngoingTourIds = async (req, res) => {
+  try {
+    const userId = req.user.nguoi_dung_id;
+    const ongoingTours = await DatTour.findAll({
+      where: {
+        nguoi_dung_id: userId,
+        trang_thai_don: 'DaXacNhan'
+      },
+      attributes: ['dat_tour_id'],
+      order: [['thoi_gian_tao', 'DESC']]
+    });
+    const datTourIds = ongoingTours.map(t => t.dat_tour_id);
+    res.json({ datTourIds });
+  } catch (error) {
+    console.error('Error getting ongoing tour ids:', error);
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách datTourId tour đang diễn ra', error: error.message });
+  }
+};
+
 module.exports = {
   getAllDatTours,
   getUserDatTours,
@@ -264,5 +329,7 @@ module.exports = {
   confirmDatTour,
   rejectDatTour,
   updateDatTourStatus,
-  updatePaymentStatus
+  updatePaymentStatus,
+  getUserToursByStatus,
+  getUserOngoingTourIds
 }; 

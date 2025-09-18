@@ -10,6 +10,7 @@ const {
   getTourParticipants
 } = require('../controllers/PhanCongTourController');
 const { authenticateToken, isAdmin, isGuide } = require('../middleware/authMiddleware');
+const { PhanCongTour, User } = require('../models');
 
 // Lấy tất cả phân công tour (chỉ admin)
 router.get('/', authenticateToken, isAdmin, getAllPhanCong);
@@ -43,5 +44,37 @@ router.get('/tour/:tour_id/participants', authenticateToken, (req, res, next) =>
     res.status(403).json({ message: 'Bạn không có quyền truy cập thông tin này' });
   }
 }, getTourParticipants);
+
+// Lấy hướng dẫn viên được phân công cho đơn đặt tour
+router.get('/dat-tour/:datTourId/guide', authenticateToken, async (req, res) => {
+  try {
+    const datTourId = req.params.datTourId;
+    // Lấy thông tin booking
+    const datTour = await require('../models').DatTour.findByPk(datTourId);
+    if (!datTour) {
+      return res.status(404).json({ message: 'Không tìm thấy đơn đặt tour' });
+    }
+    // Tìm phân công hướng dẫn viên theo tour_id và ngày khởi hành (nếu có)
+    const where = { tour_id: datTour.tour_id };
+    if (datTour.ngay_khoi_hanh_id) {
+      where.ngay_khoi_hanh_id = datTour.ngay_khoi_hanh_id;
+    }
+    const guide = await require('../models').PhanCongTour.findOne({
+      where,
+      include: [{ model: require('../models').User, as: 'huong_dan_vien' }]
+    });
+    if (!guide || !guide.huong_dan_vien) {
+      return res.status(404).json({ message: 'No guide assigned' });
+    }
+    res.json({
+      nguoi_dung_id: guide.huong_dan_vien.nguoi_dung_id,
+      ho_ten: guide.huong_dan_vien.ho_ten,
+      fcm_token: guide.huong_dan_vien.fcm_token
+    });
+  } catch (error) {
+    console.error('Error fetching tour guide:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
 
 module.exports = router; 

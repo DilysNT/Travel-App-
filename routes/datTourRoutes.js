@@ -9,8 +9,11 @@ const {
   updateDatTourStatus,
   updatePaymentStatus,
   getUserDatTours,
-  getUserDatTourById
+  getUserDatTourById,
+  getUserToursByStatus,
+  getUserOngoingTourIds
 } = require('../controllers/DatTourController');
+const { DatTour } = require('../models');
 
 // Lấy danh sách đơn đặt tour (chỉ admin)
 router.get('/admin', authenticateToken, isAdmin, getAllDatTours);
@@ -33,5 +36,22 @@ router.put('/:dat_tour_id/payment', authenticateToken, isAdmin, updatePaymentSta
 // Route cho user
 router.get('/my-bookings', authenticateToken, getUserDatTours);
 router.get('/my-bookings/:id', authenticateToken, getUserDatTourById);
+
+// API public lấy thông tin đặt tour theo mã đặt tour (không cần đăng nhập)
+router.get('/public/:dat_tour_id', async (req, res) => {
+  try {
+    const { dat_tour_id } = req.params;
+    const datTour = await DatTour.findByPk(dat_tour_id);
+    if (!datTour) {
+      return res.status(404).json({ message: 'Không tìm thấy đơn đặt tour' });
+    }
+    res.json(datTour);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi server', error: error.message });
+  }
+});
+
+router.get('/my-tours/status', authenticateToken, getUserToursByStatus);
+router.get('/my-tours/ongoing', authenticateToken, getUserOngoingTourIds);
 
 module.exports = router; 

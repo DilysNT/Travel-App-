@@ -20,6 +20,7 @@ const PhanCongTour = require('./PhanCongTour');
 const DatTour = require('./DatTour');
 const ThongBao = require('./ThongBao');
 const NgayKhoiHanh = require('./NgayKhoiHanh');
+const DanhGiaHuongDanVien = require('./danh_gia_huong_dan_vien');
 
 // Initialize models
 const models = {
@@ -40,7 +41,8 @@ const models = {
   PhanCongTour,
   DatTour,
   ThongBao,
-  NgayKhoiHanh
+  NgayKhoiHanh,
+  DanhGiaHuongDanVien
 };
 
 // Define associations

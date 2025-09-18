@@ -17,6 +17,7 @@ const {
   getAllExclusions,
   getAllDestinations
 } = require('../controllers/TourControllers');
+const { PhanCongTour, User } = require('../models');
 
 // Lấy danh sách tour
 router.get('/', getAllTours);
@@ -50,6 +51,27 @@ router.get('/:id/exclusions', getExclusionsByTourId);
 
 // Lấy lịch trình của tour
 router.get('/:id/itinerary', getItineraryByTourId);
+
+// Lấy danh sách hướng dẫn viên của tour
+router.get('/:tourId/huong-dan-vien', async (req, res) => {
+  try {
+    const { tourId } = req.params;
+    const phanCongList = await PhanCongTour.findAll({
+      where: { tour_id: tourId },
+      include: [
+        {
+          model: User,
+          as: 'huong_dan_vien',
+          attributes: ['nguoi_dung_id', 'ho_ten', 'email', 'so_dien_thoai', 'fcm_token']
+        }
+      ]
+    });
+    const huongDanViens = phanCongList.map(pc => pc.huong_dan_vien);
+    res.json(huongDanViens);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi server', error: error.message });
+  }
+});
 
 // Tạo tour mới
 router.post('/', createTour);
